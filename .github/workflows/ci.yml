@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: 后端检查
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: 占位前端产物
+        # web/embed.go 用 go:embed 嵌入构建产物，dist 不入库；
+        # 后端检查只需要可编译的占位文件，真实产物由前端任务构建。
+        run: mkdir -p web/dist && echo '<!doctype html><title>CI</title>' > web/dist/index.html
+      - name: Go Lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.12.2
+          args: --timeout=5m ./...
+      - name: Go Test
+        run: go test ./...
+
+  frontend:
+    name: 前端检查
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # vitest 5 要求 Node ^22.12 或 >=24，20 无法运行测试。
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: 安装依赖
+        run: npm ci
+      - name: Web Lint
+        run: npm run lint
+      - name: Web Test
+        run: npm test -- --run
+      - name: Web Build
+        run: npm run build
