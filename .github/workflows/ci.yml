@@ -25,8 +25,12 @@ jobs:
           cache: true
       - name: 占位前端产物
         # web/embed.go 用 go:embed 嵌入构建产物，dist 不入库；
-        # 后端检查只需要可编译的占位文件，真实产物由前端任务构建。
-        run: mkdir -p web/dist && echo '<!doctype html><title>CI</title>' > web/dist/index.html
+        # 后端检查只需要可编译、可被静态路由测试识别的占位文件，
+        # 真实产物由前端任务构建。
+        run: |
+          mkdir -p web/dist/assets
+          printf '<!doctype html><html><body><div id="root"></div></body></html>\n' > web/dist/index.html
+          printf 'console.log("ci placeholder")\n' > web/dist/assets/ci-placeholder.js
       - name: Go Lint
         uses: golangci/golangci-lint-action@v8
         with:
