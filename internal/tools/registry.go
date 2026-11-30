@@ -286,10 +286,13 @@ func (r *Registry) truncate(text string) string {
 }
 
 // cappedList 从尾部收缩列表负载，直到其序列化后的 observation
-// 不超过 MaxOutputBytes，并标记截断。它绝不对最终 JSON 做字节级截断
-// （Ruling 3），因此存储的 jsonb 文档始终有效。
-func cappedList[T any](r *Registry, key string, items []T) map[string]any {
-	payload := map[string]any{key: items}
+// 不超过 MaxOutputBytes，并标记截断。decorate 返回随保留条目变化的
+// 附加字段（如分页游标），它们同样计入预算，保证最终输出不超限。
+// 它绝不对最终 JSON 做字节级截断（Ruling 3），因此存储的 jsonb 文档始终有效。
+func cappedList[T any](
+	r *Registry, key string, items []T, decorate func(kept []T) map[string]any,
+) map[string]any {
+	payload := listPayload(key, items, decorate)
 	if r.deps.MaxOutputBytes <= noOutputLimit ||
 		len(observationBody(observationCompleted, payload)) <= r.deps.MaxOutputBytes {
 		return payload
@@ -298,7 +301,19 @@ func cappedList[T any](r *Registry, key string, items []T) map[string]any {
 	for len(items) > emptyCapacity &&
 		len(observationBody(observationCompleted, payload)) > r.deps.MaxOutputBytes {
 		items = items[:len(items)-singleItem]
-		payload[key] = items
+		payload = listPayload(key, items, decorate)
+		payload["truncated"] = true
+	}
+	return payload
+}
+
+// listPayload 组装列表负载：items 作为主体，decorate 的字段补充分页状态。
+func listPayload[T any](
+	key string, items []T, decorate func(kept []T) map[string]any,
+) map[string]any {
+	payload := map[string]any{key: items}
+	for name, value := range decorate(items) {
+		payload[name] = value
 	}
 	return payload
 }

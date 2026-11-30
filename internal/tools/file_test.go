@@ -65,15 +65,18 @@ func TestFileListAndSearchReturnJSON(t *testing.T) {
 	require.Equal(t, []any{"sub/b.txt"}, body["matches"])
 }
 
+// 输出预算必须覆盖 has_more/next_cursor 等分页字段：列表被裁剪时
+// 最终 observation 仍不能超过 MaxOutputBytes，并保留至少一条结果。
 func TestFileListAndSearchRespectOutputBudget(t *testing.T) {
 	fixture := newToolsFixture(t)
 	long := "aaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	for _, prefix := range []string{"a", "b", "c", "d"} {
 		writeTestFile(t, fixture.dir, prefix+long+".txt", "x")
 	}
+	const outputBudget = 220
 	registry := NewRegistry(RegistryDeps{
 		Calls: NewGormRecorder(fixture.db), Events: fixture.events, Gate: &fakeGate{},
-		RunID: fixture.runID, MaxToolCalls: 10, MaxOutputBytes: 130,
+		RunID: fixture.runID, MaxToolCalls: 10, MaxOutputBytes: outputBudget,
 		APIKey: "sk-fixture-key",
 	})
 	built, err := registry.Tools(
@@ -87,11 +90,13 @@ func TestFileListAndSearchRespectOutputBudget(t *testing.T) {
 	} {
 		observation, invokeErr := invokeTool(t, built, call.name, call.args)
 		require.NoError(t, invokeErr)
-		require.LessOrEqual(t, len(observation), 130)
+		require.LessOrEqual(t, len(observation), outputBudget)
 		var body map[string]any
 		require.NoError(t, json.Unmarshal([]byte(observation), &body))
 		require.Equal(t, "completed", body["status"])
 		require.Equal(t, true, body["truncated"])
+		require.Equal(t, true, body["has_more"])
+		require.NotEmpty(t, body["next_cursor"])
 		require.NotEmpty(t, body[call.key])
 	}
 }

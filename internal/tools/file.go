@@ -160,20 +160,20 @@ func (s fileToolset) list(ctx context.Context, input fileListInput) (toolOutcome
 			"path": node.Path, "type": node.Type, "size": node.Size,
 		})
 	}
-	payload := cappedList(s.registry, "entries", entries)
-	kept, typed := payload["entries"].([]map[string]any)
-	if !typed {
-		kept = entries
-	}
-	nextCursor := page.NextCursor
-	if len(kept) < len(entries) && len(kept) > emptyCapacity {
-		if last, ok := kept[len(kept)-indexOffset]["path"].(string); ok {
-			nextCursor = last
-		}
-	}
-	delete(payload, "truncated")
-	payload["has_more"] = page.HasMore || len(kept) < len(entries)
-	payload["next_cursor"] = nextCursor
+	// 分页字段随保留条目变化：被预算裁剪时游标回退到最后一条保留项。
+	payload := cappedList(s.registry, "entries", entries,
+		func(kept []map[string]any) map[string]any {
+			nextCursor := page.NextCursor
+			if len(kept) < len(entries) && len(kept) > emptyCapacity {
+				if last, ok := kept[len(kept)-indexOffset]["path"].(string); ok {
+					nextCursor = last
+				}
+			}
+			return map[string]any{
+				"has_more":    page.HasMore || len(kept) < len(entries),
+				"next_cursor": nextCursor,
+			}
+		})
 	return completedOutcome(payload), nil
 }
 
@@ -186,18 +186,18 @@ func (s fileToolset) search(ctx context.Context, input fileSearchInput) (toolOut
 	if matches == nil {
 		matches = []string{}
 	}
-	payload := cappedList(s.registry, "matches", matches)
-	kept, typed := payload["matches"].([]string)
-	if !typed {
-		kept = matches
-	}
-	nextCursor := page.NextCursor
-	if len(kept) < len(matches) && len(kept) > emptyCapacity {
-		nextCursor = kept[len(kept)-indexOffset]
-	}
-	delete(payload, "truncated")
-	payload["has_more"] = page.HasMore || len(kept) < len(matches)
-	payload["next_cursor"] = nextCursor
+	// 分页字段随保留条目变化：被预算裁剪时游标回退到最后一条保留项。
+	payload := cappedList(s.registry, "matches", matches,
+		func(kept []string) map[string]any {
+			nextCursor := page.NextCursor
+			if len(kept) < len(matches) && len(kept) > emptyCapacity {
+				nextCursor = kept[len(kept)-indexOffset]
+			}
+			return map[string]any{
+				"has_more":    page.HasMore || len(kept) < len(matches),
+				"next_cursor": nextCursor,
+			}
+		})
 	return completedOutcome(payload), nil
 }
 

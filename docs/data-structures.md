@@ -427,7 +427,7 @@ Agent 共有 8 个工具。所有 observation 都是 JSON 对象，顶层固定�
 分页契约：
 
 - `file_read` 用 `offset` / `limit` 按行分页，`next_offset` 是下一页起始行号；输出超过 `max_output_bytes` 时按行回退，并保证 `start_line`/`end_line` 与实际返回文本一致。
-- `file_list` 与 `file_search` 用游标分页，`next_cursor` 是上一页最后一条路径/结果的字典序位置；列表被输出预算裁剪时也会回退 `next_cursor`。
+- `file_list` 与 `file_search` 用游标分页，`next_cursor` 是上一页最后一条路径/结果的字典序位置；列表被输出预算裁剪时也会回退 `next_cursor`，并在响应中标记 `truncated: true`（分页字段一并计入预算）。
 - `file_search` 只搜索路径，不读文件内容；内容检索应使用 `shell`（如 `grep`）。
 
 写类工具先返回待审批参数，审批通过后才落盘：

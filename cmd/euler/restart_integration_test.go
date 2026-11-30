@@ -244,7 +244,7 @@ func (f *eulerProcessFixture) createProfileAndSession(t *testing.T) {
 	f.postJSON(t, "/api/v1/model-profiles", map[string]any{
 		"name":        "重启验收模型",
 		"base_url":    f.mock.server.URL + "/v1",
-		"model":       "euler-restart-mock",
+		"models":      []string{"euler-restart-mock"},
 		"secret_kind": "environment",
 		"secret_ref":  restartTestEnvKey,
 	}, &profile)
