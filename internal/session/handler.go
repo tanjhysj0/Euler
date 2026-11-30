@@ -103,8 +103,10 @@ type createSessionRequest struct {
 }
 
 // updateSessionRequest 支持切换模型或工作目录，二者必须且只能提供一个。
+// model 为切换模型时选定的具体模型，留空时使用配置的第一个模型。
 type updateSessionRequest struct {
 	ModelProfileID uuid.UUID `json:"model_profile_id"`
+	Model          string    `json:"model"`
 	WorkspacePath  string    `json:"workspace_path"`
 }
 
@@ -175,7 +177,9 @@ func (h *Handler) update(c *gin.Context) {
 	if hasPath {
 		view, err = h.service.UpdateWorkspace(c.Request.Context(), id, request.WorkspacePath)
 	} else {
-		view, err = h.service.UpdateModel(c.Request.Context(), id, request.ModelProfileID)
+		view, err = h.service.UpdateModel(
+			c.Request.Context(), id, request.ModelProfileID, request.Model,
+		)
 	}
 	if err != nil {
 		abortSessionError(c, err, "更新会话失败")

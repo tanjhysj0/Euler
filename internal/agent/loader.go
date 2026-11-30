@@ -63,7 +63,7 @@ func (l *DBLoader) Load(ctx context.Context, request run.Request) (RunInput, err
 		First(&session, "id = ?", request.SessionID).Error; err != nil {
 		return RunInput{}, fmt.Errorf("load session: %w", err)
 	}
-	profile, err := l.profiles.Resolve(ctx, session.ModelProfileID)
+	profile, err := l.profiles.Resolve(ctx, session.ModelProfileID, session.Model)
 	if err != nil {
 		return RunInput{}, fmt.Errorf("resolve model profile: %w", err)
 	}

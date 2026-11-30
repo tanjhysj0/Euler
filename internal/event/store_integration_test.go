@@ -154,7 +154,7 @@ func insertRunFixture(t *testing.T, db *gorm.DB) uuid.UUID {
 		ID:         uuid.New(),
 		Name:       "event integration",
 		BaseURL:    "http://127.0.0.1:1/v1",
-		Model:      "test-model",
+		Models:     []string{"test-model"},
 		SecretKind: "environment",
 		SecretRef:  "TEST_API_KEY",
 	}

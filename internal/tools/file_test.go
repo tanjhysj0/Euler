@@ -244,7 +244,7 @@ func newToolsFixture(t *testing.T) *toolsFixture {
 	require.NoError(t, db.Create(&workspaceRow).Error)
 	profile := persistence.ModelProfile{
 		ID: uuid.New(), Name: "tools integration", BaseURL: "http://127.0.0.1:1/v1",
-		Model: "test-model", SecretKind: "environment", SecretRef: "TEST_API_KEY",
+		Models: []string{"test-model"}, SecretKind: "environment", SecretRef: "TEST_API_KEY",
 		CreatedAt: now, UpdatedAt: now,
 	}
 	require.NoError(t, db.Create(&profile).Error)

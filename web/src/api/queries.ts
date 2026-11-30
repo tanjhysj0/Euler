@@ -70,14 +70,15 @@ export function useCreateSession() {
   })
 }
 
-// useUpdateSessionModel 切换会话的模型配置；沿用后端返回的会话视图刷新缓存。
+// useUpdateSessionModel 切换会话使用的模型配置与具体模型；沿用后端返回的
+// 会话视图刷新缓存。
 export function useUpdateSessionModel(sessionId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (profileId: string) =>
+    mutationFn: ({ profileId, model }: { profileId: string; model: string }) =>
       apiFetch<SessionView>(`/sessions/${sessionId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ model_profile_id: profileId }),
+        body: JSON.stringify({ model_profile_id: profileId, model }),
       }),
     onSuccess: (session) => {
       queryClient.setQueryData(['sessions', 'detail', sessionId], session)

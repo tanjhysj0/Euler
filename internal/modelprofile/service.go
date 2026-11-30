@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -21,6 +22,10 @@ const (
 	// SecretKindEnvironment 从环境变量读取 API key。
 	SecretKindEnvironment = "environment"
 	emptySecret           = ""
+	// noModels 表示模型列表为空。
+	noModels = 0
+	// firstModelIndex 是模型列表首个元素的下标。
+	firstModelIndex = 0
 )
 
 var (
@@ -45,7 +50,7 @@ var (
 type CreateInput struct {
 	Name       string
 	BaseURL    string
-	Model      string
+	Models     []string
 	SecretKind string
 	SecretRef  string
 	APIKey     string
@@ -56,7 +61,7 @@ type Profile struct {
 	ID         uuid.UUID `json:"id"`
 	Name       string    `json:"name"`
 	BaseURL    string    `json:"base_url"`
-	Model      string    `json:"model"`
+	Models     []string  `json:"models"`
 	SecretKind string    `json:"secret_kind"`
 	SecretRef  string    `json:"secret_ref"`
 }
@@ -71,7 +76,8 @@ type ResolvedProfile struct {
 
 // Resolver 向 agent 和 shell 工具提供模型配置。
 type Resolver interface {
-	Resolve(ctx context.Context, id uuid.UUID) (ResolvedProfile, error)
+	// Resolve 用配置的 Base URL 与密钥，配合调用方选定的模型名解析一次调用参数。
+	Resolve(ctx context.Context, id uuid.UUID, model string) (ResolvedProfile, error)
 	EnvironmentSecretNames(ctx context.Context) ([]string, error)
 }
 
@@ -99,7 +105,7 @@ func (s *Service) Create(ctx context.Context, input CreateInput) (Profile, error
 		ID:         uuid.New(),
 		Name:       normalized.Name,
 		BaseURL:    normalized.BaseURL,
-		Model:      normalized.Model,
+		Models:     normalized.Models,
 		SecretKind: normalized.SecretKind,
 		SecretRef:  normalized.SecretRef,
 	}
@@ -132,8 +138,11 @@ func (s *Service) List(ctx context.Context) ([]Profile, error) {
 }
 
 // Resolve 加载模型配置，并从配置的密钥来源读取其 API key。
-// 该 key 只存在于返回值中。
-func (s *Service) Resolve(ctx context.Context, id uuid.UUID) (ResolvedProfile, error) {
+// 该 key 只存在于返回值中。model 为会话选定的模型，为空或已不在
+// 配置列表中时回退到列表的第一个模型。
+func (s *Service) Resolve(
+	ctx context.Context, id uuid.UUID, model string,
+) (ResolvedProfile, error) {
 	row, err := s.repo.Get(ctx, id)
 	if err != nil {
 		return ResolvedProfile{}, fmt.Errorf("load model profile: %w", err)
@@ -145,9 +154,21 @@ func (s *Service) Resolve(ctx context.Context, id uuid.UUID) (ResolvedProfile, e
 	return ResolvedProfile{
 		ID:      row.ID,
 		BaseURL: row.BaseURL,
-		Model:   row.Model,
+		Model:   pickModel(row.Models, model),
 		APIKey:  apiKey,
 	}, nil
+}
+
+// pickModel 在配置的模型列表中确定本次调用使用的模型：优先使用调用方
+// 选定的模型，列表已不包含它时回退到第一个模型。
+func pickModel(models []string, requested string) string {
+	if slices.Contains(models, requested) {
+		return requested
+	}
+	if len(models) > noModels {
+		return models[firstModelIndex]
+	}
+	return requested
 }
 
 // EnvironmentSecretNames 列出环境变量型模型配置引用的去重环境变量名，
@@ -225,12 +246,12 @@ func (s *Service) secretValue(kind, ref string) (string, error) {
 func normalizeCreateInput(input CreateInput) (CreateInput, error) {
 	input.Name = strings.TrimSpace(input.Name)
 	input.BaseURL = strings.TrimSpace(input.BaseURL)
-	input.Model = strings.TrimSpace(input.Model)
+	input.Models = normalizeModels(input.Models)
 	input.SecretRef = strings.TrimSpace(input.SecretRef)
 	if input.Name == emptySecret || input.BaseURL == emptySecret ||
-		input.Model == emptySecret {
+		len(input.Models) == noModels {
 		return CreateInput{}, fmt.Errorf(
-			"%w: name, base url and model are required", ErrInvalidInput,
+			"%w: name, base url and at least one model are required", ErrInvalidInput,
 		)
 	}
 	switch input.SecretKind {
@@ -253,12 +274,25 @@ func normalizeCreateInput(input CreateInput) (CreateInput, error) {
 	return input, nil
 }
 
+// normalizeModels 去掉空白项与重复项，保留用户选择的顺序。
+func normalizeModels(models []string) []string {
+	normalized := make([]string, noModels, len(models))
+	for _, model := range models {
+		model = strings.TrimSpace(model)
+		if model == emptySecret || slices.Contains(normalized, model) {
+			continue
+		}
+		normalized = append(normalized, model)
+	}
+	return normalized
+}
+
 func toProfile(row persistence.ModelProfile) Profile {
 	return Profile{
 		ID:         row.ID,
 		Name:       row.Name,
 		BaseURL:    row.BaseURL,
-		Model:      row.Model,
+		Models:     row.Models,
 		SecretKind: row.SecretKind,
 		SecretRef:  row.SecretRef,
 	}

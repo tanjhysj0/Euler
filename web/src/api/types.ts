@@ -5,7 +5,8 @@ export interface ModelProfile {
   id: string
   name: string
   base_url: string
-  model: string
+  // 一条配置可包含多个模型，会话在其中选择具体模型。
+  models: string[]
   secret_kind: 'keychain' | 'environment'
   secret_ref: string
 }
@@ -13,7 +14,7 @@ export interface ModelProfile {
 export interface CreateModelProfileInput {
   name: string
   base_url: string
-  model: string
+  models: string[]
   secret_kind: 'keychain' | 'environment'
   secret_ref: string
   api_key?: string
@@ -22,7 +23,7 @@ export interface CreateModelProfileInput {
 export interface UpdateModelProfileInput {
   name: string
   base_url: string
-  model: string
+  models: string[]
   secret_ref?: string
   // 留空表示保留原有密钥。
   api_key?: string

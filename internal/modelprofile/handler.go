@@ -39,20 +39,20 @@ func (h *Handler) Register(group *gin.RouterGroup) {
 }
 
 type createProfileRequest struct {
-	Name       string `json:"name"`
-	BaseURL    string `json:"base_url"`
-	Model      string `json:"model"`
-	SecretKind string `json:"secret_kind"`
-	SecretRef  string `json:"secret_ref"`
-	APIKey     string `json:"api_key"`
+	Name       string   `json:"name"`
+	BaseURL    string   `json:"base_url"`
+	Models     []string `json:"models"`
+	SecretKind string   `json:"secret_kind"`
+	SecretRef  string   `json:"secret_ref"`
+	APIKey     string   `json:"api_key"`
 }
 
 type updateProfileRequest struct {
-	Name      string `json:"name"`
-	BaseURL   string `json:"base_url"`
-	Model     string `json:"model"`
-	SecretRef string `json:"secret_ref"`
-	APIKey    string `json:"api_key"`
+	Name      string   `json:"name"`
+	BaseURL   string   `json:"base_url"`
+	Models    []string `json:"models"`
+	SecretRef string   `json:"secret_ref"`
+	APIKey    string   `json:"api_key"`
 }
 
 type listModelsRequest struct {

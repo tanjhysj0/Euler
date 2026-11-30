@@ -55,7 +55,7 @@ model_profiles 1 ─── n sessions n ─── 1 workspaces
 | `id` | uuid PK | 模型配置 ID |
 | `name` | text NOT NULL | 展示名称 |
 | `base_url` | text NOT NULL | OpenAI 兼容端点 |
-| `model` | text NOT NULL | 模型名 |
+| `models` | jsonb NOT NULL | 可选模型名列表，至少一个 |
 | `secret_kind` | text NOT NULL | `keychain` 或 `environment` |
 | `secret_ref` | text NOT NULL | 密钥环引用或环境变量名 |
 | `created_at` / `updated_at` | timestamptz | 时间戳 |
@@ -69,6 +69,7 @@ model_profiles 1 ─── n sessions n ─── 1 workspaces
 | `id` | uuid PK | 会话 ID |
 | `workspace_id` | uuid FK → `workspaces.id` | 工作目录 |
 | `model_profile_id` | uuid FK → `model_profiles.id` | 模型配置 |
+| `model` | text NOT NULL | 会话当前使用的具体模型，必须属于该配置 |
 | `title` | text NOT NULL | 默认取工作目录 basename，可重命名 |
 | `status` | text NOT NULL | `active` / `archived`（当前只写入 `active`，`archived` 为预留） |
 | `created_at` / `updated_at` | timestamptz | 时间戳 |
@@ -272,8 +273,8 @@ model_profiles 1 ─── n sessions n ─── 1 workspaces
 
 | 接口 | 请求体 |
 |---|---|
-| `POST /model-profiles` | `{ name, base_url, model, secret_kind, secret_ref, api_key }` |
-| `PUT /model-profiles/:id` | `{ name, base_url, model, secret_ref, api_key }`，`api_key` 留空表示保留原密钥 |
+| `POST /model-profiles` | `{ name, base_url, models: [], secret_kind, secret_ref, api_key }` |
+| `PUT /model-profiles/:id` | `{ name, base_url, models: [], secret_ref, api_key }`，`api_key` 留空表示保留原密钥 |
 | `POST /model-profiles/models` | `{ base_url, api_key?, secret_kind?, secret_ref?, profile_id? }` |
 
 其它响应：
@@ -318,7 +319,7 @@ model_profiles 1 ─── n sessions n ─── 1 workspaces
 | 接口 | 请求体 | 说明 |
 |---|---|---|
 | `POST /sessions` | `{ profile_id?, path? }` | 两者都可省略；省略 `profile_id` 用最早创建的模型，省略 `path` 在 `workspace_root` 下按会话 ID 建目录 |
-| `PATCH /sessions/:id` | `{ model_profile_id }` 或 `{ workspace_path }` | 二者必须且只能提供一个；切换工作区要求会话空闲，否则 409 |
+| `PATCH /sessions/:id` | `{ model_profile_id, model? }` 或 `{ workspace_path }` | 二者必须且只能提供一个；`model` 留空时取该配置的第一个模型；切换工作区要求会话空闲，否则 409 |
 | `POST /sessions/:id/runs` | `{ content }` | `content` 去除空白后不能为空；响应 202 |
 
 列表查询参数：`GET /sessions?q=&workspace_path=&active_run=true|false`。

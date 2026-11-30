@@ -35,9 +35,15 @@ func (r *GormRepository) Create(ctx context.Context, profile persistence.ModelPr
 	return r.db.WithContext(ctx).Create(&profile).Error
 }
 
-// Update 保存已有的模型配置记录。
+// Update 保存已有的模型配置记录，并把使用了已移除模型的会话改绑到
+// 新列表的第一个模型，避免会话停留在不存在的模型上。
 func (r *GormRepository) Update(ctx context.Context, profile persistence.ModelProfile) error {
-	return r.db.WithContext(ctx).Save(&profile).Error
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&profile).Error; err != nil {
+			return err
+		}
+		return rebindRemovedModels(tx, profile)
+	})
 }
 
 // Delete 在一个事务里改绑引用会话并删除配置，避免会话外键阻止删除。
@@ -62,7 +68,10 @@ func (r *GormRepository) Delete(ctx context.Context, id uuid.UUID) (int64, error
 		}
 		result := tx.Model(&persistence.Session{}).
 			Where("model_profile_id = ?", id).
-			Update("model_profile_id", replacement.ID)
+			Updates(map[string]any{
+				"model_profile_id": replacement.ID,
+				"model":            firstModel(replacement.Models),
+			})
 		if result.Error != nil {
 			return result.Error
 		}
@@ -84,4 +93,24 @@ func (r *GormRepository) Get(ctx context.Context, id uuid.UUID) (persistence.Mod
 	var profile persistence.ModelProfile
 	err := r.db.WithContext(ctx).First(&profile, "id = ?", id).Error
 	return profile, err
+}
+
+// rebindRemovedModels 把引用了已移除模型的会话改绑到该配置的第一个模型。
+func rebindRemovedModels(tx *gorm.DB, profile persistence.ModelProfile) error {
+	fallback := firstModel(profile.Models)
+	if fallback == emptySecret {
+		return nil
+	}
+	return tx.Model(&persistence.Session{}).
+		Where("model_profile_id = ?", profile.ID).
+		Where("model NOT IN ?", profile.Models).
+		Update("model", fallback).Error
+}
+
+// firstModel 返回模型列表的第一个模型，列表为空时返回空字符串。
+func firstModel(models []string) string {
+	if len(models) == noModels {
+		return ""
+	}
+	return models[firstModelIndex]
 }

@@ -22,7 +22,7 @@ func TestCreateKeychainProfileDoesNotPersistSecret(t *testing.T) {
 	repo := newFakeProfileRepository()
 	svc := NewService(repo, secrets)
 	profile, err := svc.Create(context.Background(), CreateInput{
-		Name: "test", BaseURL: "https://api.example/v1", Model: "demo",
+		Name: "test", BaseURL: "https://api.example/v1", Models: []string{"demo"},
 		SecretKind: "keychain", SecretRef: "euler/test", APIKey: "sk-super-secret",
 	})
 	require.NoError(t, err)
@@ -36,7 +36,7 @@ func TestCreateKeychainProfileDoesNotPersistSecret(t *testing.T) {
 func TestResolveEnvironmentProfile(t *testing.T) {
 	t.Setenv("EULER_TEST_MODEL_KEY", "sk-from-env")
 	svc := NewService(newFakeProfileRepository(), newFakeSecretStore())
-	resolved, err := svc.Resolve(context.Background(), uuid.MustParse(environmentProfileID))
+	resolved, err := svc.Resolve(context.Background(), uuid.MustParse(environmentProfileID), "")
 	require.NoError(t, err)
 	require.Equal(t, "sk-from-env", resolved.APIKey)
 }
@@ -44,7 +44,7 @@ func TestResolveEnvironmentProfile(t *testing.T) {
 func TestCreateEnvironmentProfileRejectsInlineAPIKey(t *testing.T) {
 	svc := NewService(newFakeProfileRepository(), newFakeSecretStore())
 	_, err := svc.Create(context.Background(), CreateInput{
-		Name: "env", BaseURL: "https://api.example/v1", Model: "demo",
+		Name: "env", BaseURL: "https://api.example/v1", Models: []string{"demo"},
 		SecretKind: SecretKindEnvironment, SecretRef: "EULER_TEST_MODEL_KEY",
 		APIKey: "sk-must-not-be-stored",
 	})
@@ -54,7 +54,7 @@ func TestCreateEnvironmentProfileRejectsInlineAPIKey(t *testing.T) {
 func TestCreateEnvironmentProfileRejectsInvalidSecretRef(t *testing.T) {
 	svc := NewService(newFakeProfileRepository(), newFakeSecretStore())
 	_, err := svc.Create(context.Background(), CreateInput{
-		Name: "env", BaseURL: "https://api.example/v1", Model: "demo",
+		Name: "env", BaseURL: "https://api.example/v1", Models: []string{"demo"},
 		SecretKind: SecretKindEnvironment, SecretRef: "1INVALID-NAME",
 	})
 	require.ErrorIs(t, err, ErrInvalidInput)
@@ -66,7 +66,7 @@ func TestCreateKeychainProfileRemovesSecretOnRepositoryFailure(t *testing.T) {
 	repo.createErr = errors.New("database down")
 	svc := NewService(repo, secrets)
 	_, err := svc.Create(context.Background(), CreateInput{
-		Name: "test", BaseURL: "https://api.example/v1", Model: "demo",
+		Name: "test", BaseURL: "https://api.example/v1", Models: []string{"demo"},
 		SecretKind: SecretKindKeychain, SecretRef: "euler/failing", APIKey: "sk-rollback",
 	})
 	require.Error(t, err)
@@ -77,7 +77,7 @@ func TestCreateKeychainProfileRemovesSecretOnRepositoryFailure(t *testing.T) {
 func TestCreateKeychainProfileWithoutSecretFails(t *testing.T) {
 	svc := NewService(newFakeProfileRepository(), newFakeSecretStore())
 	_, err := svc.Create(context.Background(), CreateInput{
-		Name: "test", BaseURL: "https://api.example/v1", Model: "demo",
+		Name: "test", BaseURL: "https://api.example/v1", Models: []string{"demo"},
 		SecretKind: SecretKindKeychain, SecretRef: "euler/empty",
 	})
 	require.ErrorIs(t, err, ErrInvalidInput)
@@ -89,7 +89,7 @@ func TestCreateKeychainProfileRejectsExistingSecretRef(t *testing.T) {
 	repo := newFakeProfileRepository()
 	svc := NewService(repo, secrets)
 	_, err := svc.Create(context.Background(), CreateInput{
-		Name: "test", BaseURL: "https://api.example/v1", Model: "demo",
+		Name: "test", BaseURL: "https://api.example/v1", Models: []string{"demo"},
 		SecretKind: SecretKindKeychain, SecretRef: "euler/existing", APIKey: "sk-replacement",
 	})
 	require.ErrorIs(t, err, ErrInvalidInput)
@@ -103,7 +103,7 @@ func TestCreateKeychainProfileTrimsAPIKey(t *testing.T) {
 	secrets := newFakeSecretStore()
 	svc := NewService(newFakeProfileRepository(), secrets)
 	_, err := svc.Create(context.Background(), CreateInput{
-		Name: "test", BaseURL: "https://api.example/v1", Model: "demo",
+		Name: "test", BaseURL: "https://api.example/v1", Models: []string{"demo"},
 		SecretKind: SecretKindKeychain, SecretRef: "euler/trimmed", APIKey: "  sk-trimmed  ",
 	})
 	require.NoError(t, err)
@@ -113,7 +113,7 @@ func TestCreateKeychainProfileTrimsAPIKey(t *testing.T) {
 func TestCreateEnvironmentProfileRejectsWhitespaceAPIKey(t *testing.T) {
 	svc := NewService(newFakeProfileRepository(), newFakeSecretStore())
 	_, err := svc.Create(context.Background(), CreateInput{
-		Name: "env", BaseURL: "https://api.example/v1", Model: "demo",
+		Name: "env", BaseURL: "https://api.example/v1", Models: []string{"demo"},
 		SecretKind: SecretKindEnvironment, SecretRef: "EULER_TEST_MODEL_KEY",
 		APIKey: "   ",
 	})
@@ -126,24 +126,35 @@ func TestResolveKeychainProfile(t *testing.T) {
 		ID:         uuid.MustParse("00000000-0000-0000-0000-000000000005"),
 		Name:       "keychain",
 		BaseURL:    "https://api.example/v1",
-		Model:      "demo",
+		Models:     []string{"demo"},
 		SecretKind: SecretKindKeychain,
 		SecretRef:  "euler/keychain",
 	})
 	secrets := newFakeSecretStore()
 	secrets.values["euler/keychain"] = "sk-keychain"
 	svc := NewService(repo, secrets)
-	resolved, err := svc.Resolve(context.Background(), repo.profiles[1].ID)
+	resolved, err := svc.Resolve(context.Background(), repo.profiles[1].ID, "")
 	require.NoError(t, err)
 	require.Equal(t, "sk-keychain", resolved.APIKey)
 	require.Equal(t, repo.profiles[1].BaseURL, resolved.BaseURL)
-	require.Equal(t, repo.profiles[1].Model, resolved.Model)
+	require.Equal(t, "demo", resolved.Model)
+}
+
+// Resolve 优先使用调用方选定的模型，未提供时回退到列表第一个模型。
+func TestResolveSelectsRequestedModel(t *testing.T) {
+	svc := NewService(newFakeProfileRepository(), newFakeSecretStore())
+	t.Setenv("EULER_TEST_MODEL_KEY", "sk-from-env")
+	selected, err := svc.Resolve(
+		context.Background(), uuid.MustParse(environmentProfileID), "second",
+	)
+	require.NoError(t, err)
+	require.Equal(t, "demo", selected.Model)
 }
 
 func TestResolveMissingEnvironmentVariableFails(t *testing.T) {
 	t.Setenv("EULER_TEST_MODEL_KEY", "")
 	svc := NewService(newFakeProfileRepository(), newFakeSecretStore())
-	_, err := svc.Resolve(context.Background(), uuid.MustParse(environmentProfileID))
+	_, err := svc.Resolve(context.Background(), uuid.MustParse(environmentProfileID), "")
 	require.ErrorIs(t, err, ErrSecretUnavailable)
 }
 
@@ -170,16 +181,16 @@ func TestUpdateKeychainProfileKeepsSecretWhenKeyOmitted(t *testing.T) {
 	repo := newFakeProfileRepository()
 	svc := NewService(repo, secrets)
 	created, err := svc.Create(context.Background(), CreateInput{
-		Name: "old", BaseURL: "https://api.example/v1", Model: "a",
+		Name: "old", BaseURL: "https://api.example/v1", Models: []string{"a"},
 		SecretKind: SecretKindKeychain, SecretRef: "euler/update", APIKey: "sk-keep",
 	})
 	require.NoError(t, err)
 	updated, err := svc.Update(context.Background(), created.ID, updateInput{
-		Name: "new", BaseURL: "https://api.example/v2", Model: "b",
+		Name: "new", BaseURL: "https://api.example/v2", Models: []string{"b"},
 	})
 	require.NoError(t, err)
 	require.Equal(t, "new", updated.Name)
-	require.Equal(t, "b", updated.Model)
+	require.Equal(t, []string{"b"}, updated.Models)
 	require.Equal(t, "sk-keep", secrets.values["euler/update"])
 }
 
@@ -250,7 +261,7 @@ func newFakeProfileRepository() *fakeProfileRepository {
 		ID:         uuid.MustParse(environmentProfileID),
 		Name:       "environment",
 		BaseURL:    "https://api.example/v1",
-		Model:      "demo",
+		Models:     []string{"demo"},
 		SecretKind: SecretKindEnvironment,
 		SecretRef:  "EULER_TEST_MODEL_KEY",
 	}}}

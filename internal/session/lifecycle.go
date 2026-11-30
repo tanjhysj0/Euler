@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -11,9 +13,10 @@ import (
 	"euler/internal/persistence"
 )
 
-// UpdateModel 将会话切换到另一个模型配置；历史 Run 与消息保持不变。
+// UpdateModel 将会话切换到另一个模型配置，并记录所选的具体模型；
+// model 为空时使用该配置的第一个模型。历史 Run 与消息保持不变。
 func (s *Service) UpdateModel(
-	ctx context.Context, id, profileID uuid.UUID,
+	ctx context.Context, id, profileID uuid.UUID, model string,
 ) (SessionView, error) {
 	if profileID == uuid.Nil {
 		return SessionView{}, fmt.Errorf("%w: model profile is required", ErrInvalidInput)
@@ -22,13 +25,20 @@ func (s *Service) UpdateModel(
 		if err := requireSession(tx, id); err != nil {
 			return err
 		}
-		if _, err := loadProfile(tx, profileID); err != nil {
+		profile, err := loadProfile(tx, profileID)
+		if err != nil {
 			return err
 		}
-		err := tx.Model(&persistence.Session{}).Where(idFilter, id).
-			Update("model_profile_id", profileID).Error
-		if err != nil {
-			return fmt.Errorf("update session model: %w", err)
+		selected := strings.TrimSpace(model)
+		if selected == emptyString {
+			selected = firstModel(profile.Models)
+		} else if !slices.Contains(profile.Models, selected) {
+			return fmt.Errorf("%w: model is not offered by the profile", ErrInvalidInput)
+		}
+		update := tx.Model(&persistence.Session{}).Where(idFilter, id).
+			Updates(map[string]any{"model_profile_id": profileID, "model": selected})
+		if update.Error != nil {
+			return fmt.Errorf("update session model: %w", update.Error)
 		}
 		return nil
 	})

@@ -71,7 +71,7 @@ const profiles: ModelProfile[] = [
     id: 'model-1',
     name: '测试模型',
     base_url: 'https://example.com/v1',
-    model: 'gpt-test',
+    models: ['gpt-test'],
     secret_kind: 'environment',
     secret_ref: 'TEST_API_KEY',
   },
@@ -79,7 +79,7 @@ const profiles: ModelProfile[] = [
     id: 'model-2',
     name: '备用模型',
     base_url: 'https://example.com/v1',
-    model: 'gpt-backup',
+    models: ['gpt-backup'],
     secret_kind: 'environment',
     secret_ref: 'TEST_API_KEY',
   },
@@ -190,7 +190,7 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
         id: profile.id,
         name: profile.name,
         base_url: profile.base_url,
-        model: profile.model,
+        model: body?.model ?? profile.models[0],
       },
     })
   }
@@ -531,14 +531,14 @@ describe('ChatPanel', () => {
     snapshot = makeSnapshot('succeeded')
     renderWithProviders(<ChatPanel session={session} />)
     const modelSelect = await screen.findByRole('combobox', { name: '当前模型' })
-    expect(screen.getByText('测试模型')).toBeVisible()
+    expect(screen.getByText('gpt-test')).toBeVisible()
     await userEvent.click(modelSelect)
     await userEvent.click(await screen.findByText('备用模型'))
     await waitFor(() => {
       const call = calls.find(
         (item) => item.url === '/api/v1/sessions/s1' && item.method === 'PATCH',
       )
-      expect(call?.body).toEqual({ model_profile_id: 'model-2' })
+      expect(call?.body).toEqual({ model_profile_id: 'model-2', model: 'gpt-backup' })
     })
   })
 

@@ -35,7 +35,7 @@ type modelRow struct {
 type updateInput struct {
 	Name      string
 	BaseURL   string
-	Model     string
+	Models    []string
 	SecretRef string
 	APIKey    string
 }
@@ -50,8 +50,8 @@ type listModelsInput struct {
 	ProfileID  uuid.UUID
 }
 
-// Update 修改模型配置。名称、Base URL 与模型不能为空；keychain 配置的
-// APIKey 留空时保留原有密钥。
+// Update 修改模型配置。名称、Base URL 与模型列表不能为空；keychain 配置的
+// APIKey 留空时保留原有密钥。被移除的模型会让使用它的会话改绑到第一个模型。
 func (s *Service) Update(
 	ctx context.Context, id uuid.UUID, input updateInput,
 ) (Profile, error) {
@@ -64,13 +64,13 @@ func (s *Service) Update(
 	}
 	name := strings.TrimSpace(input.Name)
 	baseURL := strings.TrimSpace(input.BaseURL)
-	model := strings.TrimSpace(input.Model)
-	if name == emptySecret || baseURL == emptySecret || model == emptySecret {
+	models := normalizeModels(input.Models)
+	if name == emptySecret || baseURL == emptySecret || len(models) == noModels {
 		return Profile{}, fmt.Errorf(
-			"%w: name, base url and model are required", ErrInvalidInput,
+			"%w: name, base url and at least one model are required", ErrInvalidInput,
 		)
 	}
-	row.Name, row.BaseURL, row.Model = name, baseURL, model
+	row.Name, row.BaseURL, row.Models = name, baseURL, models
 	if err := s.applyUpdateSecret(row, input); err != nil {
 		return Profile{}, err
 	}

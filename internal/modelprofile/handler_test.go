@@ -18,7 +18,7 @@ const testAPIKey = "sk-handler-secret"
 func TestHandlerCreatesKeychainProfileWithoutEcho(t *testing.T) {
 	secrets := newFakeSecretStore()
 	router := newProfileRouter(t, NewService(newFakeProfileRepository(), secrets))
-	body := `{"name":"test","base_url":"https://api.example/v1","model":"demo",` +
+	body := `{"name":"test","base_url":"https://api.example/v1","models":["demo"],` +
 		`"secret_kind":"keychain","secret_ref":"euler/test","api_key":"` + testAPIKey + `"}`
 	request := newJSONRequest(http.MethodPost, body)
 	recorder := performJSON(t, router, request)
@@ -36,7 +36,7 @@ func TestHandlerCreatesKeychainProfileWithoutEcho(t *testing.T) {
 
 func TestHandlerRejectsInvalidInput(t *testing.T) {
 	router := newProfileRouter(t, NewService(newFakeProfileRepository(), newFakeSecretStore()))
-	body := `{"name":"","base_url":"https://api.example/v1","model":"demo",` +
+	body := `{"name":"","base_url":"https://api.example/v1","models":["demo"],` +
 		`"secret_kind":"environment","secret_ref":"EULER_TEST_MODEL_KEY"}`
 	request := newJSONRequest(http.MethodPost, body)
 	recorder := performJSON(t, router, request)
@@ -48,7 +48,7 @@ func TestHandlerReportsSecretUnavailable(t *testing.T) {
 	secrets := newFakeSecretStore()
 	secrets.setErr = errors.New("keychain locked")
 	router := newProfileRouter(t, NewService(newFakeProfileRepository(), secrets))
-	body := `{"name":"test","base_url":"https://api.example/v1","model":"demo",` +
+	body := `{"name":"test","base_url":"https://api.example/v1","models":["demo"],` +
 		`"secret_kind":"keychain","secret_ref":"euler/test","api_key":"` + testAPIKey + `"}`
 	request := newJSONRequest(http.MethodPost, body)
 	recorder := performJSON(t, router, request)
@@ -61,7 +61,7 @@ func TestHandlerReportsSecretRefInUse(t *testing.T) {
 	secrets := newFakeSecretStore()
 	secrets.values["euler/existing"] = "sk-original"
 	router := newProfileRouter(t, NewService(newFakeProfileRepository(), secrets))
-	body := `{"name":"test","base_url":"https://api.example/v1","model":"demo",` +
+	body := `{"name":"test","base_url":"https://api.example/v1","models":["demo"],` +
 		`"secret_kind":"keychain","secret_ref":"euler/existing","api_key":"` + testAPIKey + `"}`
 	request := newJSONRequest(http.MethodPost, body)
 	recorder := performJSON(t, router, request)

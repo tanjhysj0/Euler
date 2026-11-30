@@ -1,4 +1,4 @@
-import { Alert, Button, Empty, Input, message, Modal, Select, Typography } from 'antd'
+import { Alert, Button, Empty, Input, message, Modal, Select, Space, Typography } from 'antd'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { APIError } from '../../api/client'
@@ -24,6 +24,16 @@ import DirectoryPicker, { FolderIcon } from '../workspace/DirectoryPicker'
 interface ChatPanelProps {
   session: SessionView
 }
+
+// ModelOption 是输入区模型选择器的一项：值为「配置ID:模型名」，
+// 便于切换时同时定位模型配置与具体模型。
+interface ModelOption {
+  value: string
+  label: string
+  profileName: string
+}
+
+const modelValueSeparator = ':'
 
 // workspaceLabel 取目录的最后一级作为按钮文案，根目录直接显示 /。
 function workspaceLabel(path: string): string {
@@ -88,23 +98,35 @@ export default function ChatPanel({ session }: ChatPanelProps) {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [showWorkspaceWarning, setShowWorkspaceWarning] = useState(false)
 
-  // 模型列表可能尚未加载或缺少当前会话的配置，补一个当前项保证下拉框
-  // 始终显示模型名称而不是原始 ID。
+  // 扁平列出所有配置下的所有模型，小字标注所属配置；切换时同时更新
+  // 会话的模型配置与具体模型。
   const profiles = profilesQuery.data ?? []
-  const modelOptions = profiles.map((profile) => ({
-    value: profile.id,
-    label: profile.name,
-  }))
-  if (!profiles.some((profile) => profile.id === session.model.id)) {
-    modelOptions.unshift({ value: session.model.id, label: session.model.name })
+  const modelOptions: ModelOption[] = profiles.flatMap((profile) =>
+    profile.models.map((model) => ({
+      value: `${profile.id}${modelValueSeparator}${model}`,
+      label: model,
+      profileName: profile.name,
+    })),
+  )
+  const currentModelValue = `${session.model.id}${modelValueSeparator}${session.model.model}`
+  // 配置尚未加载或模型已被移除时补上当前项，保证选择器始终显示模型名。
+  if (!modelOptions.some((option) => option.value === currentModelValue)) {
+    modelOptions.unshift({
+      value: currentModelValue,
+      label: session.model.model,
+      profileName: session.model.name,
+    })
   }
 
-  async function changeModel(profileId: string) {
-    if (profileId === session.model.id) {
+  async function changeModel(value: string) {
+    if (value === currentModelValue) {
       return
     }
+    const separatorIndex = value.indexOf(modelValueSeparator)
+    const profileId = value.slice(0, separatorIndex)
+    const model = value.slice(separatorIndex + 1)
     try {
-      await updateModel.mutateAsync(profileId)
+      await updateModel.mutateAsync({ profileId, model })
     } catch (err) {
       message.error(err instanceof APIError ? err.message : '切换模型失败')
     }
@@ -247,17 +269,25 @@ export default function ChatPanel({ session }: ChatPanelProps) {
             >
               {workspaceLabel(session.workspace.path)}
             </Button>
-            <Select
+            <Select<string, ModelOption>
               className="composer-model"
               size="small"
               variant="borderless"
               aria-label="当前模型"
-              value={session.model.id}
+              value={currentModelValue}
               options={modelOptions}
               loading={profilesQuery.isPending}
               disabled={active || updateModel.isPending}
               popupMatchSelectWidth={false}
-              onChange={(profileId: string) => void changeModel(profileId)}
+              optionRender={(option) => (
+                <Space size={6}>
+                  <span>{option.data.label}</span>
+                  <Typography.Text type="secondary" className="composer-model-profile">
+                    {option.data.profileName}
+                  </Typography.Text>
+                </Space>
+              )}
+              onChange={(modelValue: string) => void changeModel(modelValue)}
             />
           </div>
           {active ? (

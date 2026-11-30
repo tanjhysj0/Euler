@@ -1330,6 +1330,15 @@ body {
   color: var(--text-muted) !important;
   font-family: var(--font-mono);
   font-size: 11px;
+  /* 留出足够宽度显示完整模型名，超长再省略 */
+  min-width: 132px;
+  max-width: 260px;
+}
+
+/* 下拉项里标注模型所属配置的小字 */
+.composer-model-profile {
+  font-size: 10px;
+  white-space: nowrap;
 }
 
 /* ==========================================================================
@@ -1829,4 +1838,22 @@ body {
 
 :root[data-theme='midnight'] .file-preview {
   border-top-color: var(--border);
+}
+
+/* ==========================================================================
+   Ant Design 悬停态：统一用强调色微光，避免个别主题下悬停变黑、文字看不清
+   ========================================================================== */
+
+.ant-table-tbody > tr:hover > td,
+.ant-table-tbody > tr > td.ant-table-cell-row-hover {
+  background: rgba(127, 127, 127, 0.12) !important;
+  background: color-mix(in srgb, var(--accent) 14%, transparent) !important;
+  color: var(--text) !important;
+}
+
+.ant-select-dropdown .ant-select-item-option-active:not(.ant-select-item-option-disabled),
+.ant-select-dropdown .ant-select-item-option:hover:not(.ant-select-item-option-disabled) {
+  background: rgba(127, 127, 127, 0.12) !important;
+  background: color-mix(in srgb, var(--accent) 14%, transparent) !important;
+  color: var(--text) !important;
 }

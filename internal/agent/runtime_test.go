@@ -235,7 +235,7 @@ func (f *fakeReactModel) WithTools(
 type staticResolver struct{ profile modelprofile.ResolvedProfile }
 
 func (r staticResolver) Resolve(
-	context.Context, uuid.UUID,
+	context.Context, uuid.UUID, string,
 ) (modelprofile.ResolvedProfile, error) {
 	return r.profile, nil
 }
@@ -283,7 +283,7 @@ func newRuntimeFixture(t *testing.T) *runtimeFixture {
 	require.NoError(t, db.Create(&workspaceRow).Error)
 	profile := persistence.ModelProfile{
 		ID: uuid.New(), Name: "agent integration", BaseURL: "http://127.0.0.1:1/v1",
-		Model: "test-model", SecretKind: "environment", SecretRef: "TEST_API_KEY",
+		Models: []string{"test-model"}, SecretKind: "environment", SecretRef: "TEST_API_KEY",
 		CreatedAt: now, UpdatedAt: now,
 	}
 	require.NoError(t, db.Create(&profile).Error)

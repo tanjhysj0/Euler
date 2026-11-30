@@ -26,7 +26,8 @@ import type { ModelProfile } from '../../api/types'
 interface ProfileFormValues {
   name: string
   base_url: string
-  model: string
+  // 一条配置可包含多个模型，新建与编辑都使用多选。
+  model: string[]
   secret_kind: 'keychain' | 'environment'
   secret_ref?: string
   api_key?: string
@@ -48,11 +49,11 @@ export default function ModelProfiles() {
   // 记录上一次拉取模型列表所用的参数，避免每次聚焦都重复请求。
   const fetchedKey = useRef('')
   const secretKind = Form.useWatch('secret_kind', form) ?? 'keychain'
-  const modelValue = Form.useWatch('model', form)
+  const selectedModels = Form.useWatch('model', form) ?? []
 
-  const modelOptions = Array.from(
-    new Set([...models, modelValue].filter((item): item is string => Boolean(item))),
-  ).map((item) => ({ value: item, label: item }))
+  const modelOptions = Array.from(new Set([...models, ...selectedModels])).map(
+    (item) => ({ value: item, label: item }),
+  )
 
   function openCreate() {
     setEditing(null)
@@ -66,13 +67,13 @@ export default function ModelProfiles() {
 
   function openEdit(profile: ModelProfile) {
     setEditing(profile)
-    setModels([profile.model])
+    setModels(profile.models)
     setError(null)
     fetchedKey.current = ''
     form.setFieldsValue({
       name: profile.name,
       base_url: profile.base_url,
-      model: profile.model,
+      model: profile.models,
       secret_kind: profile.secret_kind,
       secret_ref: profile.secret_ref,
       api_key: '',
@@ -117,8 +118,11 @@ export default function ModelProfiles() {
         setError('该端点没有返回可用模型')
         return
       }
-      if (!result.models.includes(form.getFieldValue('model') as string)) {
-        form.setFieldValue('model', result.models[0])
+      // 已选模型若不在新列表中则回退到第一个，避免留下无效选项。
+      const current = form.getFieldValue('model') ?? []
+      const kept = current.filter((item: string) => result.models.includes(item))
+      if (kept.length === 0) {
+        form.setFieldValue('model', [result.models[0]])
       }
     } catch (err) {
       // 失败后允许下次聚焦重试。
@@ -129,6 +133,7 @@ export default function ModelProfiles() {
 
   async function handleSave(values: ProfileFormValues) {
     setError(null)
+    const chosen = values.model
     try {
       if (editing) {
         await updateProfile.mutateAsync({
@@ -136,7 +141,7 @@ export default function ModelProfiles() {
           input: {
             name: values.name,
             base_url: values.base_url,
-            model: values.model,
+            models: chosen,
             secret_ref:
               values.secret_kind === 'environment' ? values.secret_ref : undefined,
             api_key: values.api_key || undefined,
@@ -146,7 +151,7 @@ export default function ModelProfiles() {
         await createProfile.mutateAsync({
           name: values.name,
           base_url: values.base_url,
-          model: values.model,
+          models: chosen,
           secret_kind: values.secret_kind,
           secret_ref:
             values.secret_kind === 'environment' ? values.secret_ref ?? '' : '',
@@ -191,7 +196,16 @@ export default function ModelProfiles() {
         columns={[
           { title: '名称', dataIndex: 'name' },
           { title: 'Base URL', dataIndex: 'base_url', ellipsis: true },
-          { title: '模型', dataIndex: 'model' },
+          {
+            title: '模型',
+            render: (_, profile) => (
+              <Space size={4} wrap>
+                {profile.models.map((model) => (
+                  <Tag key={model}>{model}</Tag>
+                ))}
+              </Space>
+            ),
+          },
           {
             title: '密钥',
             render: (_, profile) =>
@@ -281,10 +295,12 @@ export default function ModelProfiles() {
             name="model"
             label="模型"
             rules={[{ required: true, message: '请选择模型' }]}
-            extra="聚焦选择框时自动从 Base URL 获取模型列表"
+            extra="聚焦选择框时自动从 Base URL 获取模型列表，可多选"
           >
             <Select
               showSearch
+              mode="multiple"
+              maxTagCount="responsive"
               optionFilterProp="label"
               loading={listModels.isPending}
               onFocus={() => void handleFetchModels()}

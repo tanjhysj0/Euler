@@ -17,12 +17,13 @@ type Workspace struct {
 // TableName 将 Workspace 映射到其数据库表。
 func (Workspace) TableName() string { return "workspaces" }
 
-// ModelProfile 指向一个兼容 OpenAI 的端点和一个密钥引用。
+// ModelProfile 指向一个兼容 OpenAI 的端点、一组可选模型和一个密钥引用。
 type ModelProfile struct {
-	ID         uuid.UUID `gorm:"type:uuid;primaryKey"`
-	Name       string    `gorm:"not null"`
-	BaseURL    string    `gorm:"column:base_url;not null"`
-	Model      string    `gorm:"column:model;not null"`
+	ID      uuid.UUID `gorm:"type:uuid;primaryKey"`
+	Name    string    `gorm:"not null"`
+	BaseURL string    `gorm:"column:base_url;not null"`
+	// Models 是该端点下可选的模型名列表，至少包含一个元素。
+	Models     []string  `gorm:"type:jsonb;serializer:json;not null"`
 	SecretKind string    `gorm:"not null"`
 	SecretRef  string    `gorm:"not null"`
 	CreatedAt  time.Time `gorm:"not null;default:now()"`
@@ -37,11 +38,13 @@ type Session struct {
 	ID             uuid.UUID `gorm:"type:uuid;primaryKey"`
 	WorkspaceID    uuid.UUID `gorm:"type:uuid;not null"`
 	ModelProfileID uuid.UUID `gorm:"type:uuid;not null"`
-	Title          string    `gorm:"not null"`
-	Status         string    `gorm:"not null"`
-	CreatedAt      time.Time `gorm:"not null;default:now()"`
-	UpdatedAt      time.Time `gorm:"not null;default:now()"`
-	LastActiveAt   time.Time `gorm:"not null;default:now()"`
+	// Model 是会话当前使用的具体模型，必须属于 ModelProfileID 指向的配置。
+	Model        string    `gorm:"column:model;not null"`
+	Title        string    `gorm:"not null"`
+	Status       string    `gorm:"not null"`
+	CreatedAt    time.Time `gorm:"not null;default:now()"`
+	UpdatedAt    time.Time `gorm:"not null;default:now()"`
+	LastActiveAt time.Time `gorm:"not null;default:now()"`
 }
 
 // TableName 将 Session 映射到其数据库表。

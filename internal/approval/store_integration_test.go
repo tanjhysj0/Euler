@@ -41,7 +41,7 @@ func newDBFixture(t *testing.T) *dbFixture {
 	require.NoError(t, db.Create(&workspace).Error)
 	profile := persistence.ModelProfile{
 		ID: uuid.New(), Name: "approval integration",
-		BaseURL: "http://127.0.0.1:1/v1", Model: "test-model",
+		BaseURL: "http://127.0.0.1:1/v1", Models: []string{"test-model"},
 		SecretKind: "environment", SecretRef: "TEST_API_KEY",
 		CreatedAt: now, UpdatedAt: now,
 	}

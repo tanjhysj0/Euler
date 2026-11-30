@@ -61,7 +61,7 @@ func NewTitleNamer(
 func (n *TitleNamer) NameSession(ctx context.Context, sessionID uuid.UUID) error {
 	var session persistence.Session
 	err := n.db.WithContext(ctx).
-		Select("id", "title", "model_profile_id").
+		Select("id", "title", "model_profile_id", "model").
 		First(&session, idFilter, sessionID).Error
 	if err != nil {
 		return fmt.Errorf("load session: %w", err)
@@ -111,7 +111,7 @@ func (n *TitleNamer) firstUserMessage(
 func (n *TitleNamer) generate(
 	ctx context.Context, session persistence.Session, first string,
 ) (string, error) {
-	profile, err := n.profiles.Resolve(ctx, session.ModelProfileID)
+	profile, err := n.profiles.Resolve(ctx, session.ModelProfileID, session.Model)
 	if err != nil {
 		return emptyString, fmt.Errorf("resolve model profile: %w", err)
 	}

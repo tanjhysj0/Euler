@@ -20,6 +20,8 @@ const (
 	emptyString         = ""
 	emptyLength         = 0
 	idFilter            = "id = ?"
+	// firstModelIndex 是模型列表首个元素的下标。
+	firstModelIndex = 0
 )
 
 var (
@@ -163,6 +165,7 @@ func (s *Service) insert(
 			ID:             sessionID,
 			WorkspaceID:    workspaceRow.ID,
 			ModelProfileID: resolvedID,
+			Model:          firstModel(profile.Models),
 			Title:          defaultSessionTitle,
 			Status:         statusActive,
 			CreatedAt:      now,
@@ -234,7 +237,7 @@ const sessionColumns = `sessions.id, sessions.title, sessions.status,
 	sessions.created_at, sessions.updated_at, sessions.last_active_at,
 	workspaces.id AS workspace_id, workspaces.path AS workspace_path,
 	model_profiles.id AS profile_id, model_profiles.name AS profile_name,
-	model_profiles.base_url AS profile_base_url, model_profiles.model AS profile_model`
+	model_profiles.base_url AS profile_base_url, sessions.model AS profile_model`
 
 type sessionRow struct {
 	ID             uuid.UUID
@@ -316,6 +319,25 @@ func toSessionView(
 		ProfileID:      profile.ID,
 		ProfileName:    profile.Name,
 		ProfileBaseURL: profile.BaseURL,
-		ProfileModel:   profile.Model,
+		ProfileModel:   effectiveModel(session, profile),
 	}.toView()
+}
+
+// effectiveModel 返回会话实际使用的模型：会话记录为空（旧数据）时
+// 回退到配置的第一个模型。
+func effectiveModel(
+	session persistence.Session, profile persistence.ModelProfile,
+) string {
+	if session.Model != emptyString {
+		return session.Model
+	}
+	return firstModel(profile.Models)
+}
+
+// firstModel 返回模型列表的第一个模型，列表为空时返回空字符串。
+func firstModel(models []string) string {
+	if len(models) == emptyLength {
+		return emptyString
+	}
+	return models[firstModelIndex]
 }

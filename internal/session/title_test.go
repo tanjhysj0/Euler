@@ -30,7 +30,7 @@ const (
 type titleFakeProfiles struct{}
 
 func (titleFakeProfiles) Resolve(
-	context.Context, uuid.UUID,
+	context.Context, uuid.UUID, string,
 ) (modelprofile.ResolvedProfile, error) {
 	return modelprofile.ResolvedProfile{
 		BaseURL: "http://127.0.0.1:1/v1", Model: "test-model", APIKey: "test-key",
