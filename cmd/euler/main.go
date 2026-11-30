@@ -45,6 +45,8 @@ const (
 var version = "dev"
 
 func main() {
+	// Finder 启动的 .app 继承 launchd 环境，先补齐登录 shell 中导出的变量。
+	importLoginShellEnv()
 	configPath := flag.String("config", defaultConfigPath(), "配置文件路径")
 	openBrowser := flag.Bool("open", envBool(envOpenBrowser), "启动后自动用浏览器打开界面")
 	useTray := flag.Bool("tray", envBool(envTray), "在系统托盘/菜单栏常驻，不占用终端窗口")

@@ -49,12 +49,8 @@ func Supported() bool {
 
 // onReady 在托盘就绪后构建菜单：首项展示运行状态，随后是打开与退出。
 func onReady(opts Options, stop <-chan struct{}) {
-	// Windows 的通知区域只接受 .ico，macOS 用 PNG 才能保留透明背景。
-	if runtime.GOOS == "windows" {
-		systray.SetIcon(iconICO)
-	} else {
-		systray.SetIcon(iconPNG)
-	}
+	// macOS 使用单色模板图，系统会按菜单栏明暗自动着色；Windows 回退到彩色 .ico。
+	systray.SetTemplateIcon(iconPNG, iconICO)
 	systray.SetTooltip(tooltip)
 	status := systray.AddMenuItem(itemStatus+" "+opts.URL, tooltip)
 	// 状态项仅用于展示，不响应点击。
