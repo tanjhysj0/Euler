@@ -29,12 +29,13 @@ jobs:
           node-version: "20"
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: 交叉编译并发布归档 / deb / rpm
+      # --skip=archive：只发布 deb / rpm 可安装产物，不外发裸二进制归档。
+      - name: 交叉编译并发布 deb / rpm
         uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser
           version: "~> v2"
-          args: release --clean
+          args: release --clean --skip=archive
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -78,26 +79,22 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           go build -trimpath -ldflags "-s -w -X main.version=${version}" \
             -o bin/euler ./cmd/euler
-      - name: 生成归档
-        run: |
-          set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          mkdir -p build/archive
-          cp bin/euler README.md build/archive/
-          tar -czf "build/euler_${version}_darwin_${ARCH}.tar.gz" \
-            -C build/archive euler README.md
       - name: 生成应用包、DMG 并签名公证
         run: |
           set -euo pipefail
           chmod +x packaging/macos/package.sh
           packaging/macos/package.sh --binary bin/euler --arch "$ARCH" \
             --version "$VERSION" --out dist
-      - name: 上传归档与 DMG
+      # 兜底校验：若 app 未被签名（既无 Developer ID 也无 ad-hoc），构建直接失败，
+      # 避免再次发布出 macOS 15+ 无法双击打开的空壳 DMG。
+      - name: 校验应用包签名
         run: |
           set -euo pipefail
-          gh release upload "$GITHUB_REF_NAME" \
-            "build/euler_${GITHUB_REF_NAME#v}_darwin_${ARCH}.tar.gz" \
-            dist/*.dmg --clobber
+          codesign --verify --deep --strict --verbose=2 "dist/dmg-$ARCH/Euler.app"
+      - name: 上传 DMG
+        run: |
+          set -euo pipefail
+          gh release upload "$GITHUB_REF_NAME" dist/*.dmg --clobber
 
   windows:
     name: Windows MSI（${{ matrix.arch }}）
@@ -119,15 +116,30 @@ jobs:
           dotnet-version: "8.0.x"
       - name: 安装 WiX v4
         run: dotnet tool install --global wix --version "4.*"
-      - name: 下载对应架构的归档
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: 安装 Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      # 不再从裸二进制归档取 exe：直接在本机构建对应架构，再交给 WiX 打包。
+      - name: 构建二进制
         shell: pwsh
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: ${{ matrix.arch }}
         run: |
           $ErrorActionPreference = 'Stop'
           $version = $env:GITHUB_REF_NAME -replace '^v', ''
-          New-Item -ItemType Directory -Force -Path build | Out-Null
-          $pattern = "euler_${version}_windows_${{ matrix.arch }}.zip"
-          gh release download $env:GITHUB_REF_NAME --pattern $pattern --dir build
-          Expand-Archive -Path "build/$pattern" -DestinationPath build -Force
+          npm --prefix web ci
+          npm --prefix web run build
+          go build -trimpath -ldflags "-s -w -X main.version=$version -H windowsgui" -o build/euler.exe ./cmd/euler
       - name: 构建并签名 MSI
         shell: pwsh
         run: |

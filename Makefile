@@ -81,8 +81,9 @@ release-snapshot:
 	goreleaser release --snapshot --clean --skip=publish
 
 # 按当前 tag 正式发布到 GitHub；需要 GITHUB_TOKEN 与签名相关环境变量。
+# 跳过归档，只发布 deb / rpm 等可安装产物，不发布裸二进制。
 release:
-	goreleaser release --clean
+	goreleaser release --clean --skip=archive
 
 # 本机生成 macOS DMG；未提供证书时跳过签名与公证。
 package-macos: build

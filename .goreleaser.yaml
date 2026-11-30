@@ -50,6 +50,8 @@ builds:
       - arm64
     mod_timestamp: "{{ .CommitTimestamp }}"
 
+# 归档（tar.gz / zip）仅供本地快照与调试使用。
+# 正式发布一律带 --skip=archive，只上传可安装产物（deb / rpm），不外发裸二进制。
 archives:
   - id: euler
     ids:
@@ -110,6 +112,8 @@ release:
     ## 安装
 
     - **macOS**：下载 `euler_<版本>_macos_<架构>.dmg`，打开后把 Euler 拖入「应用程序」。
+      未做 Apple 公证时首次打开会被系统拦截，请在「系统设置 → 隐私与安全性」中点「仍要打开」，
+      或执行 `xattr -dr com.apple.quarantine /Applications/Euler.app`。
     - **Windows**：下载 `euler_<版本>_windows_<架构>.msi`，双击安装，会创建桌面与开始菜单快捷方式。
     - **Linux**：`sudo apt install ./euler_<版本>_linux_<架构>.deb`，或 `sudo rpm -i euler-<版本>.*.rpm`。
 

@@ -146,7 +146,12 @@ if [[ -n "$sign_identity" ]]; then
 	codesign "${codesign_args[@]}" --sign "$sign_identity" "$app_dir"
 	codesign --verify --deep --strict --verbose=2 "$app_dir"
 else
-	printf '警告：未提供签名证书，跳过代码签名，产物会被 Gatekeeper 拦截。\n' >&2
+	# 无证书时做 ad-hoc 签名：让 app bundle 内部签名自洽。
+	# 否则 macOS 15+ 双击完全未签名的 app 会直接报「访达没有权限打开 (null)」，
+	# ad-hoc 签名后至少会变成标准的「无法验证开发者」提示，可在隐私与安全性中允许。
+	printf '警告：未提供签名证书，改用 ad-hoc 签名；用户首次打开需在「系统设置 → 隐私与安全性」中允许。\n' >&2
+	codesign --force --deep --sign - "$app_dir"
+	codesign --verify --deep --strict --verbose=2 "$app_dir"
 fi
 
 mkdir -p "$OUT_DIR"
