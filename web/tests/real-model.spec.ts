@@ -4,16 +4,19 @@ import { expect, test } from '@playwright/test'
 // 覆盖 mock E2E 无法验证的部分（真实流式响应、真实工具调用）。
 const BASE_URL = process.env.EULER_SMOKE_BASE_URL ?? 'https://api.deepseek.com/v1'
 const MODEL = process.env.EULER_SMOKE_MODEL ?? 'deepseek-v4-flash'
-const PROFILE_NAME = '真实模型冒烟'
+const API_KEY = process.env.OPENAI_API_KEY ?? ''
+// 配置名由 Base URL 主机自动生成。
+const PROFILE_NAME = `自定义 · ${new URL(BASE_URL).host}`
 
 test('真实模型完成一轮任务并生成文件', async ({ page }) => {
+  test.skip(!API_KEY, '缺少 OPENAI_API_KEY，跳过真实模型冒烟')
   test.setTimeout(180_000)
   await page.goto('/settings')
   await page.getByRole('button', { name: '新建模型配置' }).click()
-  await page.getByLabel('名称').fill(PROFILE_NAME)
-  await page.getByLabel('Base URL').fill(BASE_URL)
-  await page.getByRole('radio', { name: '环境变量' }).click()
-  await page.getByLabel('环境变量名').fill('OPENAI_API_KEY')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: /自定义模型/ }).click()
+  await dialog.getByLabel('Base URL').fill(BASE_URL)
+  await dialog.getByLabel('API Key').fill(API_KEY)
   await Promise.all([
     page.waitForResponse(
       (response) =>

@@ -10,8 +10,9 @@ const SHOT_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../.screenshots/webui-tour',
 )
-const PROFILE_NAME = '本地模拟模型'
-const ALT_PROFILE_NAME = '备用模拟模型'
+// 配置名不再手填，自定义服务商按 Base URL 主机自动命名，重名时追加序号。
+const PROFILE_NAME = '自定义 · 127.0.0.1:18081'
+const ALT_PROFILE_NAME = '自定义 · 127.0.0.1:18081 2'
 const MOCK_BASE_URL = 'http://127.0.0.1:18081/v1'
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -22,14 +23,13 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: path.join(SHOT_DIR, name), fullPage: true })
 }
 
-// fillProfileDialog 填写新建模型配置表单，并触发远程模型列表拉取。
-async function fillProfileDialog(page: Page, name: string) {
+// fillProfileDialog 选择自定义服务商，填写密钥并触发远程模型列表拉取。
+async function fillProfileDialog(page: Page) {
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
-  await dialog.getByLabel('名称').fill(name)
+  await dialog.getByRole('button', { name: /自定义模型/ }).click()
   await dialog.getByLabel('Base URL').fill(MOCK_BASE_URL)
-  await dialog.getByRole('radio', { name: '环境变量' }).click()
-  await dialog.getByLabel('环境变量名').fill('EULER_TEST_MODEL_KEY')
+  await dialog.getByLabel('API Key').fill('euler-not-a-real-secret')
   await Promise.all([
     page.waitForResponse(
       (response) =>
@@ -79,12 +79,11 @@ test('Web 控制台全流程操作截图巡检', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeVisible()
   await shot(page, '03-profile-dialog-empty.png')
 
-  // 4. 填写模型配置（环境变量密钥方式）
+  // 4. 选择自定义服务商并填写密钥
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('名称').fill(PROFILE_NAME)
+  await dialog.getByRole('button', { name: /自定义模型/ }).click()
   await dialog.getByLabel('Base URL').fill(MOCK_BASE_URL)
-  await dialog.getByRole('radio', { name: '环境变量' }).click()
-  await dialog.getByLabel('环境变量名').fill('EULER_TEST_MODEL_KEY')
+  await dialog.getByLabel('API Key').fill('euler-not-a-real-secret')
   await shot(page, '04-profile-form-filled.png')
 
   // 5. 聚焦模型下拉框，自动拉取远程模型列表
@@ -214,7 +213,7 @@ test('Web 控制台全流程操作截图巡检', async ({ page }) => {
   // 24. 新建第二个模型配置，用于验证会话内切换模型
   await page.goto('/settings')
   await page.getByRole('button', { name: '新建模型配置' }).click()
-  await fillProfileDialog(page, ALT_PROFILE_NAME)
+  await fillProfileDialog(page)
   await shot(page, '24-alt-profile-form.png')
   await page.getByRole('dialog').getByRole('button', { name: '保存' }).click()
   await expect(page.getByText(ALT_PROFILE_NAME)).toBeVisible()
@@ -258,18 +257,16 @@ test('Web 控制台全流程操作截图巡检', async ({ page }) => {
   await expect(page.getByText('编辑模型配置')).toBeVisible()
   await shot(page, '30-profile-edit-dialog.png')
 
-  // 30. 修改名称并保存
-  const editedName = `${ALT_PROFILE_NAME}（已修改）`
+  // 30. 保存编辑（名称由品牌或端点自动生成，不再手工修改）
   const editDialog = page.getByRole('dialog')
-  await editDialog.getByLabel('名称').fill(editedName)
   await editDialog.getByRole('button', { name: '保存' }).click()
-  await expect(page.getByText(editedName)).toBeVisible()
+  await expect(editDialog).toBeHidden()
+  await expect(altRow).toBeVisible()
   await shot(page, '31-profile-edited.png')
 
   // 31. 删除模型配置
-  const editedRow = page.getByRole('row').filter({ hasText: editedName })
-  await editedRow.getByRole('button', { name: '删除' }).click()
-  await expect(editedRow).toHaveCount(0)
+  await altRow.getByRole('button', { name: '删除' }).click()
+  await expect(altRow).toHaveCount(0)
   await shot(page, '32-profile-deleted.png')
 
   // 32. 收起右侧文件面板

@@ -3,20 +3,27 @@ import { expect, test, type Page } from '@playwright/test'
 const PROFILE_NAME = '本地模拟模型'
 const ALT_PROFILE_NAME = '备用模拟模型'
 
-// ensureProfile 幂等创建 E2E 模型配置：指向本地 mock，密钥走环境变量引用。
+// ensureProfile 幂等创建 E2E 模型配置：直接调用 API，密钥走环境变量引用，
+// 避免测试环境写入系统钥匙串。
 async function ensureProfile(page: Page, name = PROFILE_NAME) {
-  await page.goto('/settings')
-  if (await page.getByText(name).count()) {
+  // 先种下认证 Cookie，再直接通过 API 准备测试数据。
+  await page.request.get('/api/v1/bootstrap')
+  const list = await page.request.get('/api/v1/model-profiles')
+  expect(list.ok()).toBeTruthy()
+  const profiles = (await list.json()) as Array<{ name: string }>
+  if (profiles.some((profile) => profile.name === name)) {
     return
   }
-  await page.getByRole('button', { name: '新建模型配置' }).click()
-  await page.getByLabel('名称').fill(name)
-  await page.getByLabel('Base URL').fill('http://127.0.0.1:18081/v1')
-  await page.getByRole('radio', { name: '环境变量' }).click()
-  await page.getByLabel('环境变量名').fill('EULER_TEST_MODEL_KEY')
-  await fetchAndSelectModel(page, 'euler-e2e')
-  await page.getByRole('button', { name: '保存' }).click()
-  await expect(page.getByText(name)).toBeVisible()
+  const created = await page.request.post('/api/v1/model-profiles', {
+    data: {
+      name,
+      base_url: 'http://127.0.0.1:18081/v1',
+      models: ['euler-e2e'],
+      secret_kind: 'environment',
+      secret_ref: 'EULER_TEST_MODEL_KEY',
+    },
+  })
+  expect(created.ok()).toBeTruthy()
 }
 
 // fetchAndSelectModel 聚焦模型选择框触发远程拉取，mock 只返回一个模型，
@@ -277,31 +284,30 @@ test('多会话创建、搜索过滤与切换', async ({ page }) => {
 })
 
 test('模型配置支持编辑与删除', async ({ page }) => {
-  const name = '待删除模型'
-  const editedName = '已改名模型'
   // 后端要求至少保留一个模型配置，先确保默认配置存在。
   await ensureProfile(page)
   await page.goto('/settings')
   await page.getByRole('button', { name: '新建模型配置' }).click()
-  await page.getByLabel('名称').fill(name)
-  await page.getByLabel('Base URL').fill('http://127.0.0.1:18081/v1')
-  await page.getByRole('radio', { name: '环境变量' }).click()
-  await page.getByLabel('环境变量名').fill('EULER_TEST_MODEL_KEY')
+  const createDialog = page.getByRole('dialog')
+  await createDialog.getByRole('button', { name: /自定义模型/ }).click()
+  await createDialog.getByLabel('Base URL').fill('http://127.0.0.1:18081/v1')
+  await createDialog.getByLabel('API Key').fill('euler-not-a-real-secret')
   await fetchAndSelectModel(page, 'euler-e2e')
-  await page.getByRole('button', { name: '保存' }).click()
+  await createDialog.getByRole('button', { name: '保存' }).click()
 
-  const row = page.getByRole('row').filter({ hasText: name })
+  // 名称由 Base URL 自动生成，无需手工填写。
+  const autoName = '自定义 · 127.0.0.1:18081'
+  const row = page.getByRole('row').filter({ hasText: autoName })
   await expect(row).toBeVisible()
 
-  // 编辑名称后保存，列表展示新名称。
+  // 编辑 Base URL 后保存，配置仍在列表中。
   await row.getByRole('button', { name: '编辑' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('名称').fill(editedName)
+  await dialog.getByLabel('Base URL').fill('http://127.0.0.1:18081/v1/')
   await dialog.getByRole('button', { name: '保存' }).click()
-  const editedRow = page.getByRole('row').filter({ hasText: editedName })
-  await expect(editedRow).toBeVisible()
+  await expect(row).toBeVisible()
 
   // 删除后该配置从列表消失。
-  await editedRow.getByRole('button', { name: '删除' }).click()
-  await expect(editedRow).toHaveCount(0)
+  await row.getByRole('button', { name: '删除' }).click()
+  await expect(row).toHaveCount(0)
 })

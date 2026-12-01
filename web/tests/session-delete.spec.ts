@@ -18,7 +18,7 @@ async function ensureProfile(page: import('@playwright/test').Page) {
     data: {
       name: '本地模拟模型',
       base_url: 'http://127.0.0.1:18081/v1',
-      model: 'euler-e2e',
+      models: ['euler-e2e'],
       secret_kind: 'environment',
       secret_ref: 'EULER_TEST_MODEL_KEY',
     },
