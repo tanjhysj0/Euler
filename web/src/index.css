@@ -1213,6 +1213,91 @@ body {
   min-width: 84px;
 }
 
+.review-mode-label {
+  font-size: 11px;
+}
+
+.review-mode-label.danger {
+  color: var(--danger) !important;
+}
+
+/* 审核方式下拉面板：标题、图标、说明与选中勾选。 */
+.review-mode-popup {
+  min-width: 270px;
+  padding: 4px 0 6px;
+}
+
+.review-mode-popup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 12px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--divider);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.review-mode-more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.review-mode-more:hover {
+  color: var(--accent-text);
+}
+
+.review-mode-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.review-mode-option-icon {
+  display: flex;
+  margin-top: 3px;
+  color: var(--text-muted);
+}
+
+.review-mode-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.review-mode-option-text strong {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.review-mode-option-text small {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.review-mode-option.danger .review-mode-option-icon,
+.review-mode-option.danger .review-mode-option-text strong,
+.review-mode-option.danger .review-mode-option-text small {
+  color: var(--danger);
+}
+
+.review-mode-check {
+  display: flex;
+  margin-left: auto;
+  padding-top: 4px;
+  color: var(--accent-text);
+}
+
 .composer-workspace {
   max-width: 190px;
   padding-inline: 6px !important;

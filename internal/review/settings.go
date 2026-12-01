@@ -16,8 +16,11 @@ import (
 const (
 	// ModeManual 表示命中审核规则时等待人工点击同意或拒绝。
 	ModeManual = "manual"
-	// ModeMachine 表示命中审核规则时由独立的审核 Agent 判定。
+	// ModeMachine 表示命中审核规则时由独立的审核 Agent 判定，
+	// 审核 Agent 不可用时降级为人工审核。
 	ModeMachine = "machine"
+	// ModeAllowAll 表示不做任何审核，所有工具调用直接在本机执行。
+	ModeAllowAll = "allow_all"
 
 	// settingsRowID 是单行设置表的固定主键。
 	settingsRowID = 1
@@ -74,7 +77,12 @@ func (r *GormSettingsRepository) Save(ctx context.Context, settings Settings) er
 
 // ValidMode 报告 mode 是否为受支持的审核模式。
 func ValidMode(mode string) bool {
-	return mode == ModeManual || mode == ModeMachine
+	switch mode {
+	case ModeManual, ModeMachine, ModeAllowAll:
+		return true
+	default:
+		return false
+	}
 }
 
 // Service 缓存当前审核模式，使设置变更对后续工具调用立即生效，

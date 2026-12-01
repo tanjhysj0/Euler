@@ -23,19 +23,24 @@ const (
 )
 
 // machineGate 调用独立的审核 Agent 判定工具调用是否安全，并记录审计事件。
+// 审核 Agent 故障时移交 fallback（人工审批），没有 fallback 才按拒绝处理。
 type machineGate struct {
-	judge  Judge
-	events event.Publisher
+	judge    Judge
+	events   event.Publisher
+	fallback approval.Gate
 }
 
-func newMachineGate(judge Judge, events event.Publisher) *machineGate {
-	return &machineGate{judge: judge, events: events}
+func newMachineGate(
+	judge Judge, events event.Publisher, fallback approval.Gate,
+) *machineGate {
+	return &machineGate{judge: judge, events: events, fallback: fallback}
 }
 
 var _ approval.Gate = (*machineGate)(nil)
 
-// Require 用审核 Agent 的裁决构造审批决策。审核 Agent 故障时按拒绝处理，
-// 保证异常路径不会静默放行敏感操作；run 被取消时则原样返回 context 错误。
+// Require 用审核 Agent 的裁决构造审批决策。审核 Agent 故障时先尝试移交
+// 人工审批（“必要时再询问你”），没有人工通道时按拒绝处理，保证异常路径
+// 不会静默放行敏感操作；run 被取消时则原样返回 context 错误。
 func (g *machineGate) Require(
 	ctx context.Context, request approval.Request,
 ) (approval.Decision, error) {
@@ -43,6 +48,11 @@ func (g *machineGate) Require(
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return approval.Decision{}, ctxErr
+		}
+		if g.fallback != nil {
+			slog.Warn("machine review failed, fallback to manual",
+				"tool", request.Name, "error", err)
+			return g.fallback.Require(ctx, request)
 		}
 		slog.Warn("machine review failed",
 			"tool", request.Name, "error", err)

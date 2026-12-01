@@ -164,6 +164,28 @@ func TestPolicyGateFallsBackToHumanWithoutMachine(t *testing.T) {
 	require.Len(t, human.requested, 1)
 }
 
+func TestPolicyGateAllowsEverythingInAllowAllMode(t *testing.T) {
+	human := &fakeGate{}
+	machine := &fakeGate{}
+	gate := NewPolicyGate(func() string { return ModeAllowAll }, human, machine)
+	decision, err := gate.Require(context.Background(), newReviewRequest("shell"))
+	require.NoError(t, err)
+	require.True(t, decision.Approved)
+	require.Equal(t, approval.StatusApproved, decision.Status)
+	require.Empty(t, human.requested)
+	require.Empty(t, machine.requested)
+}
+
+func TestServiceUpdateAcceptsAllowAllMode(t *testing.T) {
+	repo := &fakeRepo{settings: Settings{Mode: ModeManual}}
+	service, err := NewService(context.Background(), repo)
+	require.NoError(t, err)
+	settings, err := service.Update(context.Background(), ModeAllowAll)
+	require.NoError(t, err)
+	require.Equal(t, ModeAllowAll, settings.Mode)
+	require.Equal(t, ModeAllowAll, repo.settings.Mode)
+}
+
 func TestParseVerdictAcceptsWrappedJSON(t *testing.T) {
 	verdict, err := parseVerdict("说明文字\n```json\n{\"approved\": true, " +
 		"\"risk\": \"low\", \"reason\": \"只读命令\"}\n```")
@@ -182,7 +204,7 @@ func TestParseVerdictRejectsInvalidOutput(t *testing.T) {
 
 func TestMachineGateRejectsWhenJudgeFails(t *testing.T) {
 	events := &fakePublisher{}
-	gate := newMachineGate(&fakeJudge{err: errors.New("model down")}, events)
+	gate := newMachineGate(&fakeJudge{err: errors.New("model down")}, events, nil)
 	decision, err := gate.Require(context.Background(), newReviewRequest("shell"))
 	require.NoError(t, err)
 	require.False(t, decision.Approved)
@@ -191,10 +213,21 @@ func TestMachineGateRejectsWhenJudgeFails(t *testing.T) {
 	require.Equal(t, []string{EventDecided}, events.types)
 }
 
+func TestMachineGateFallsBackToHumanOnJudgeFailure(t *testing.T) {
+	human := &fakeGate{decision: approval.Decision{
+		Approved: true, Status: approval.StatusApproved,
+	}}
+	gate := newMachineGate(&fakeJudge{err: errors.New("model down")}, nil, human)
+	decision, err := gate.Require(context.Background(), newReviewRequest("shell"))
+	require.NoError(t, err)
+	require.True(t, decision.Approved)
+	require.Len(t, human.requested, 1)
+}
+
 func TestMachineGateReturnsContextErrorOnCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	gate := newMachineGate(&fakeJudge{err: errors.New("model down")}, nil)
+	gate := newMachineGate(&fakeJudge{err: errors.New("model down")}, nil, nil)
 	_, err := gate.Require(ctx, newReviewRequest("shell"))
 	require.ErrorIs(t, err, context.Canceled)
 }
@@ -203,7 +236,7 @@ func TestMachineGateRecordsVerdict(t *testing.T) {
 	events := &fakePublisher{}
 	gate := newMachineGate(&fakeJudge{verdict: Verdict{
 		Approved: true, Risk: "medium", Reason: "仅修改项目文件",
-	}}, events)
+	}}, events, nil)
 	decision, err := gate.Require(context.Background(), newReviewRequest("shell"))
 	require.NoError(t, err)
 	require.True(t, decision.Approved)

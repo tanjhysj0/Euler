@@ -50,27 +50,37 @@ afterEach(() => {
 describe('ReviewSettings', () => {
   it('展示当前模式说明与免审核工具', async () => {
     renderWithProviders(<ReviewSettings />)
-    expect(await screen.findByText(/敏感工具调用会暂停/)).toBeVisible()
+    expect(await screen.findByText(/重要操作由你确认/)).toBeVisible()
     expect(await screen.findByText('file_read')).toBeVisible()
     expect(await screen.findByText('file_write')).toBeVisible()
   })
 
-  it('切换到机器审核后提交新模式并更新说明', async () => {
+  it('切换到自动审批后提交新模式并更新说明', async () => {
     renderWithProviders(<ReviewSettings />)
-    await screen.findByText(/敏感工具调用会暂停/)
-    await userEvent.click(screen.getByText('机器审核'))
+    await screen.findByText(/重要操作由你确认/)
+    await userEvent.click(screen.getByText('自动审批'))
     await waitFor(() =>
       expect(calls).toEqual([{ method: 'GET' }, { method: 'PUT', body: { mode: 'machine' } }]),
     )
-    expect(await screen.findByText(/由独立的审核 Agent 判断/)).toBeVisible()
+    expect(await screen.findByText(/由 AI 审核，必要时再询问你/)).toBeVisible()
+  })
+
+  it('切换到完全访问后提交 allow_all 并展示风险说明', async () => {
+    renderWithProviders(<ReviewSettings />)
+    await screen.findByText(/重要操作由你确认/)
+    await userEvent.click(screen.getByText('完全访问'))
+    await waitFor(() =>
+      expect(calls).toEqual([{ method: 'GET' }, { method: 'PUT', body: { mode: 'allow_all' } }]),
+    )
+    expect(await screen.findByText(/不经审批，直接在本机运行/)).toBeVisible()
   })
 
   it('更新失败时提示错误并保留原模式', async () => {
     putStatus = 500
     renderWithProviders(<ReviewSettings />)
-    await screen.findByText(/敏感工具调用会暂停/)
-    await userEvent.click(screen.getByText('机器审核'))
+    await screen.findByText(/重要操作由你确认/)
+    await userEvent.click(screen.getByText('自动审批'))
     expect(await screen.findByText('审核设置写入失败')).toBeInTheDocument()
-    expect(screen.getByText(/敏感工具调用会暂停/)).toBeVisible()
+    expect(screen.getByText(/重要操作由你确认/)).toBeVisible()
   })
 })

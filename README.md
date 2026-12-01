@@ -19,9 +19,10 @@ Euler 是一个本地优先的编码 Agent 工作台：由 Go 后端、React 控
 
 - **ReAct 编码循环**：基于 Eino 的工具调用循环，支持多轮模型交互、流式输出与显式 `submit` 收尾。
 - **可配置预算**：模型轮次、工具调用次数、运行时长、单次工具输出都可设置为硬上限，避免死循环和成本失控。
+- **可配置安全审核**：支持手动审批、AI 自动审批、完全访问三档；工作区内文件增删改查免审核，`shell` 等敏感调用按策略审核。机器审核由独立 Agent 判断，异常时自动降级为人工审批，裁决以 `review.decided` 事件留存。
 - **会话与运行管理**：每个会话同时只允许一个活跃 run，完整状态机（`queued` / `running` / `waiting_approval` / `succeeded` / `failed` / `cancelled` / `interrupted`），服务重启后可恢复中断状态。
 - **实时事件流**：通过 SSE 推送 run 状态、消息增量与工具调用事件。
-- **编码工具集**：`file_list`、`file_read`、`file_search`、`file_write`、`file_patch`、`shell`、`submit`。
+- **编码工具集**：`file_list`、`file_read`、`file_search`、`file_write`、`file_patch`、`file_delete`、`shell`、`submit`。
 - **工作区与文件浏览**：目录树、文件内容预览（带大小限制），run 结束后自动列出新增产物。
 - **工作台界面**：工具时间线（命令输出、文件写入 diff、思考过程）、Markdown 与高亮渲染、历史 run 回放，内置石墨 / 纸白 / 青瓷 / 午夜霓虹四套主题。
 - **模型配置**：在控制台配置模型与 API Key，密钥可直接用环境变量，不落库、不写日志；支持从 Base URL 拉取可用模型列表。
@@ -71,7 +72,8 @@ harbor run ──▶ 任务镜像 ──▶ 上传 euler-agent ──▶ 容器�
 | `internal/session` | 会话与消息 |
 | `internal/workspace` | 工作区与文件浏览 |
 | `internal/modelprofile` | 模型配置与密钥存储 |
-| `internal/approval` | 审批服务（当前默认自动放行） |
+| `internal/approval` | 人工审批服务、审批记录与决策接口 |
+| `internal/review` | 审核策略（手动 / 自动 / 完全访问）、机器审核 Agent 与设置 API |
 | `internal/event` | 事件存储与 SSE 广播 |
 | `internal/config` | 配置文件加载、默认值与校验 |
 | `internal/persistence` | GORM 连接、迁移与健康检查 |
@@ -128,9 +130,9 @@ Windows PowerShell 也可以直接执行：
 
 自动拉起后端（`http://127.0.0.1:8080`）与前端开发服务器（`http://127.0.0.1:5173`，代理 `/api` 与 `/health` 到后端，热更新）。默认数据库使用 SQLite 单文件（`~/.euler/euler.db`），服务启动时自动执行 `migrations/sqlite/` 下的迁移建表，无需单独启动数据库容器；单独启动后端用 `make dev-api` 即可。如需切换到 PostgreSQL，见下方「多数据库支持」。
 
-**2. 配置模型**
+**2. 配置模型与审核方式**
 
-打开控制台 `http://127.0.0.1:5173`，进入「模型配置」页面，填写模型的 Base URL、模型名与 API Key 后保存。Web 控制台的模型配置存在数据库，API Key 也可直接来自环境变量，不落库、不写日志。配好模型后即可创建会话执行任务。
+打开控制台 `http://127.0.0.1:5173`，进入「设置」页面，填写模型的 Base URL、模型名与 API Key 后保存。Web 控制台的模型配置存在数据库，API Key 也可直接来自环境变量，不落库、不写日志。同一页面的「安全审核」以及输入区左侧的选择器可以切换审批方式：**手动审批**（重要操作由你确认）、**自动审批**（AI 审核，必要时再询问你）、**完全访问**（不经审批直接在本机运行，仅建议在可信环境使用）。
 
 **3. 开始编码**
 
@@ -361,6 +363,7 @@ make test-e2e  # Playwright 端到端测试
 | POST | `/api/v1/runs/:id/cancel` | 取消 run |
 | GET | `/api/v1/runs/:id/events` | SSE 事件流 |
 | POST | `/api/v1/approvals/:id/decision` | 提交审批结果 |
+| GET/PUT | `/api/v1/review/settings` | 读取 / 更新工具审核方式与免审核工具清单 |
 
 ## Harbor 编码评测
 
@@ -509,6 +512,6 @@ make harbor-test-run
 ## 设计说明与限制
 
 - **本地优先**：服务只监听 loopback，模型密钥可直接用环境变量（也可存系统密钥环），数据库地址只从环境变量读取。
-- **审批默认关闭**：`cmd/euler` 当前使用 `AutoApprove`；需要人工确认高风险工具时，把 `Gate` 换回 `approvals` 服务即可。
+- **可配置安全审核**：审核方式保存在数据库中（默认手动审批）。手动审批会让 run 停在 `waiting_approval`，等待用户批准或拒绝；自动审批由独立审核 Agent 复用当前会话模型判断，模型不可用时降级为人工审批；完全访问不做审核、直接在本机执行。工作区内的文件工具始终免审核，`shell` 按所选方式审核，机器裁决记录在 `review.decided` 事件中。
 - **评测镜像来源**：部分任务镜像只有 amd64 清单，在 arm64 机器上通过 Docker 模拟运行；Docker Hub 匿名限流时可用 `mirror.gcr.io` 拉取后重新打标签。
 - **困难任务耗时**：`gpt2-codegolf`、`make-mips-interpreter` 等任务可能用满 600 秒预算仍未完成，这是任务复杂度而非环境问题；容器内 CA 证书缺失与模型流超时已分别通过上传宿主机 CA bundle、10 秒空闲超时 + 5 分钟单次请求总时长处理，仍可通过 `agent/result.json` 的 `error_code` 区分预算耗尽（`run_timeout`）、模型超时（`model_timeout`）与环境失败。

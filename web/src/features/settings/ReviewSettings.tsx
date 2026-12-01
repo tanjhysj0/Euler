@@ -5,14 +5,15 @@ import type { ReviewMode } from '../../api/types'
 
 // modeDescriptions 说明每种审核模式的交互方式与降级行为。
 const modeDescriptions: Record<ReviewMode, string> = {
-  manual: '敏感工具调用会暂停，等待你在对话中点击「批准」或「拒绝」后再继续执行。',
-  machine:
-    '由独立的审核 Agent 判断调用是否安全，无需人工介入；审核 Agent 不可用时会自动降级为人工审核。',
+  manual: '重要操作由你确认：调用会暂停，等待你在对话中点击「批准」或「拒绝」。',
+  machine: '由 AI 审核，必要时再询问你：审核 Agent 不可用时会自动降级为人工审批。',
+  allow_all: '不经审批，直接在本机运行：所有工具调用立即执行，请只在可信环境使用。',
 }
 
 const modeOptions = [
-  { label: '人工审核', value: 'manual' },
-  { label: '机器审核', value: 'machine' },
+  { label: '手动审批', value: 'manual' },
+  { label: '自动审批', value: 'machine' },
+  { label: '完全访问', value: 'allow_all' },
 ]
 
 // ReviewSettings 设置页的安全审核区块：切换人工/机器审核，并展示免审核范围。
@@ -55,7 +56,11 @@ export default function ReviewSettings() {
             disabled={settingsQuery.isPending || updateSettings.isPending}
             onChange={(value) => void changeMode(value)}
           />
-          <Alert type="info" showIcon title={modeDescriptions[mode]} />
+          <Alert
+            type={mode === 'allow_all' ? 'error' : 'info'}
+            showIcon
+            title={modeDescriptions[mode]}
+          />
           <Space size={4} wrap>
             <Typography.Text type="secondary">免审核工具：</Typography.Text>
             {(settings?.exempt_tools ?? []).map((tool) => (

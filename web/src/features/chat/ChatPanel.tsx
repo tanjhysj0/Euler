@@ -19,6 +19,7 @@ import type { ReviewMode, RunStatus, SessionView } from '../../api/types'
 import { useRunStore } from '../../stores/run'
 import MessageList from './MessageList'
 import PartsTimeline from './PartsTimeline'
+import ReviewModeSelect from './ReviewModeSelect'
 import RunTimeline from './RunTimeline'
 import { isTerminalStatus, useRunEvents } from './useRunEvents'
 import DirectoryPicker, { FolderIcon } from '../workspace/DirectoryPicker'
@@ -36,12 +37,6 @@ interface ModelOption {
 }
 
 const modelValueSeparator = ':'
-
-// reviewModeOptions 是输入区审核方式选择器的选项。
-const reviewModeOptions: { value: ReviewMode; label: string }[] = [
-  { value: 'manual', label: '人工审核' },
-  { value: 'machine', label: '机器审核' },
-]
 
 // workspaceLabel 取目录的最后一级作为按钮文案，根目录直接显示 /。
 function workspaceLabel(path: string): string {
@@ -292,16 +287,10 @@ export default function ChatPanel({ session }: ChatPanelProps) {
             >
               {workspaceLabel(session.workspace.path)}
             </Button>
-            <Select<ReviewMode>
-              className="composer-review"
-              size="small"
-              variant="borderless"
-              aria-label="审核方式"
+            <ReviewModeSelect
               value={reviewMode}
-              options={reviewModeOptions}
               loading={reviewSettings.isPending}
               disabled={active || updateReviewMode.isPending}
-              popupMatchSelectWidth={false}
               onChange={(mode: ReviewMode) => void changeReviewMode(mode)}
             />
           </div>

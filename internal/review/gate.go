@@ -60,15 +60,20 @@ func NewPolicyGate(mode func() string, human, machine approval.Gate) *PolicyGate
 
 var _ approval.Gate = (*PolicyGate)(nil)
 
-// Require 先放行免审核工具，再按模式选择审核实现；机器审核不可用时
-// 回退到人工审核，避免因为审核组件故障导致所有敏感操作被静默放行。
+// Require 先放行免审核工具；完全访问模式下所有工具直接执行；
+// 其余情况按模式选择审核实现，机器审核不可用时回退到人工审核，
+// 避免因为审核组件故障导致所有敏感操作被静默放行。
 func (g *PolicyGate) Require(
 	ctx context.Context, request approval.Request,
 ) (approval.Decision, error) {
 	if Exempt(request.Name) {
 		return approval.Decision{Approved: true, Status: approval.StatusApproved}, nil
 	}
-	if g.mode() == ModeMachine && g.machine != nil {
+	mode := g.mode()
+	if mode == ModeAllowAll {
+		return approval.Decision{Approved: true, Status: approval.StatusApproved}, nil
+	}
+	if mode == ModeMachine && g.machine != nil {
 		return g.machine.Require(ctx, request)
 	}
 	if g.human != nil {
@@ -108,5 +113,5 @@ func (b *GateBuilder) machineGate(ctx context.Context, spec agent.ModelSpec) app
 		slog.Warn("machine review unavailable, fallback to manual", "error", err)
 		return nil
 	}
-	return newMachineGate(judge, b.events)
+	return newMachineGate(judge, b.events, b.human)
 }

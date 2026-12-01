@@ -240,8 +240,9 @@ export interface FileApprovalPayload {
   diff?: string
 }
 
-// 工具审核模式：manual 由人工点击决策，machine 由独立的审核 Agent 判定。
-export type ReviewMode = 'manual' | 'machine'
+// 工具审核模式：manual 由人工点击决策，machine 由独立的审核 Agent 判定，
+// allow_all 不经审核直接在本机执行。
+export type ReviewMode = 'manual' | 'machine' | 'allow_all'
 
 export interface ReviewSettings {
   mode: ReviewMode
