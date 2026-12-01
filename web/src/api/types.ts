@@ -240,6 +240,15 @@ export interface FileApprovalPayload {
   diff?: string
 }
 
+// 工具审核模式：manual 由人工点击决策，machine 由独立的审核 Agent 判定。
+export type ReviewMode = 'manual' | 'machine'
+
+export interface ReviewSettings {
+  mode: ReviewMode
+  // exempt_tools 是工作目录内免审核的文件工具。
+  exempt_tools: string[]
+}
+
 export interface ShellApprovalPayload {
   command: string
   dir: string

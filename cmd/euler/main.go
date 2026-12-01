@@ -25,6 +25,7 @@ import (
 	"euler/internal/event"
 	"euler/internal/modelprofile"
 	"euler/internal/persistence"
+	"euler/internal/review"
 	"euler/internal/run"
 	"euler/internal/session"
 	"euler/internal/tracing"
@@ -95,7 +96,10 @@ func serve(configPath string, opts serveOptions) error {
 		return fmt.Errorf("open database: %w", err)
 	}
 	defer closeDatabase(db)
-	svc := buildServices(cfg, db)
+	svc, err := buildServices(cfg, db)
+	if err != nil {
+		return fmt.Errorf("build services: %w", err)
+	}
 	if err = svc.runs.RecoverInterrupted(context.Background()); err != nil {
 		return fmt.Errorf("recover interrupted runs: %w", err)
 	}
@@ -119,30 +123,38 @@ type services struct {
 	sessions  *session.Service
 	events    *event.Store
 	approvals *approval.Service
+	review    *review.Service
 	runStore  *run.Store
 	runs      *run.Manager
 	tracer    *tracing.Tracer
 }
 
-func buildServices(cfg config.Config, db *gorm.DB) services {
+func buildServices(cfg config.Config, db *gorm.DB) (services, error) {
 	profiles := modelprofile.NewService(
 		modelprofile.NewGormRepository(db), modelprofile.KeychainStore{},
 	)
 	workspaces := workspace.NewService(cfg.WorkspaceRoot)
 	events := event.NewStore(db, event.NewHub())
 	approvals := approval.NewService(approval.NewDBStore(db), events)
+	reviewSettings, err := review.NewService(
+		context.Background(), review.NewGormSettingsRepository(db))
+	if err != nil {
+		return services{}, err
+	}
 	runStore := run.NewStore(db, events, persistence.HealthChecker{DB: db})
 	workspaceFinder := workspace.DBWorkspaceFinder{DB: db}
 	tracer := newTracer(cfg.Langfuse)
-	// 审批功能暂时关闭：AutoApprove 直接放行敏感工具，工具耗时不再包含人工等待。
-	// 需要恢复人工审核时，把 Gate 换回 approvals 服务即可。
+	// 工具审核按设置动态选择人工审核或机器审核：人工审核复用 approvals 服务，
+	// 机器审核复用当前 run 绑定的模型，工作区文件增删改查直接放行。
 	models := agent.OpenAIChatModelFactory{
 		Timeout: cfg.ModelTimeout, RequestTimeout: cfg.ModelRequestTimeout,
 		ReasoningEffort: cfg.ModelReasoningEffort,
 	}
+	gateBuilder := review.NewGateBuilder(reviewSettings, approvals, models, events)
 	runner := agent.NewRuntime(agent.Deps{
 		Loader: agent.NewDBLoader(db, profiles, workspaceFinder, cfg.SystemPromptTemplate),
-		Events: events, Gate: approval.AutoApprove{}, Tracer: asRunTracer(tracer),
+		Events: events, Gate: approvals, GateBuilder: gateBuilder,
+		Tracer: asRunTracer(tracer),
 		Limits: cfg.Agent, ShellTimeout: cfg.ShellTimeout,
 		ShellOutputBytes: cfg.ShellOutputBytes, PreviewBytes: cfg.PreviewBytes,
 		ShellPathPrefix: cfg.ShellPathPrefix, Factory: models,
@@ -154,6 +166,7 @@ func buildServices(cfg config.Config, db *gorm.DB) services {
 		sessions:  session.NewService(db, workspaces),
 		events:    events,
 		approvals: approvals,
+		review:    reviewSettings,
 		runStore:  runStore,
 		runs: run.NewManager(
 			runStore, runner, run.Limits{MaxDuration: cfg.Agent.MaxDuration},
@@ -163,7 +176,7 @@ func buildServices(cfg config.Config, db *gorm.DB) services {
 			},
 		),
 		tracer: tracer,
-	}
+	}, nil
 }
 
 // asRunTracer 把可能为 nil 的 tracer 转为接口；直接赋值会得到非 nil 的
@@ -213,6 +226,7 @@ func registerRoutes(
 	session.NewHandler(svc.sessions).Register(protected)
 	run.NewHandler(svc.runs, svc.runStore, svc.events).Register(protected)
 	approval.NewHandler(svc.approvals).Register(protected)
+	review.NewHandler(svc.review).Register(protected)
 	api.RegisterStatic(router, web.Dist())
 	return router
 }

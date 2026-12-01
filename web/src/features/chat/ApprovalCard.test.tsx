@@ -54,6 +54,23 @@ describe('ApprovalCard', () => {
     await waitFor(() => expect(onDecide).toHaveBeenCalledWith(fileApproval.id, true, ''))
   })
 
+  it('读取持久化审批中嵌套在 request 里的工具参数', () => {
+    const approval: ApprovalView = {
+      ...shellApproval,
+      requested_payload_json: {
+        approval_id: shellApproval.id,
+        tool_call_id: shellApproval.tool_call_id,
+        name: 'shell',
+        request: { command: 'go test ./...', dir: '/tmp/ws', timeout_seconds: 60 },
+      },
+    }
+    render(<ApprovalCard approval={approval} name="shell" onDecide={vi.fn()} />)
+    expect(screen.getByText('go test ./...')).toBeVisible()
+    expect(screen.getByText(/\/tmp\/ws/)).toBeVisible()
+    expect(screen.getByText(/60 秒/)).toBeVisible()
+    expect(screen.queryByText('文件操作')).not.toBeInTheDocument()
+  })
+
   it('file_delete 审批只展示路径', () => {
     const approval: ApprovalView = {
       ...fileApproval,
@@ -82,13 +99,13 @@ describe('ApprovalCard', () => {
     resolveDecision()
   })
 
-  it('拒绝可以填写原因', async () => {
+  it('拒绝不需要填写原因，直接提交空原因', async () => {
     const onDecide = vi.fn().mockResolvedValue(undefined)
     render(<ApprovalCard approval={shellApproval} onDecide={onDecide} />)
-    await userEvent.type(screen.getByPlaceholderText('拒绝原因（可选）'), '危险命令')
+    expect(screen.queryByPlaceholderText('拒绝原因（可选）')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '拒绝' }))
     await waitFor(() =>
-      expect(onDecide).toHaveBeenCalledWith(shellApproval.id, false, '危险命令'),
+      expect(onDecide).toHaveBeenCalledWith(shellApproval.id, false, ''),
     )
   })
 

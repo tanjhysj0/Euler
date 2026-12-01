@@ -74,13 +74,13 @@ func (r *Registry) fileTools(files FileStore) ([]tool.BaseTool, error) {
 				"按路径关键词分页搜索工作区，不搜文件内容", set.search)
 		},
 		func() (tool.BaseTool, error) {
-			return registerTool(r, "file_write", "写入完整文件内容（需用户批准）", set.write)
+			return registerTool(r, "file_write", "写入完整文件内容", set.write)
 		},
 		func() (tool.BaseTool, error) {
-			return registerTool(r, "file_patch", "替换文件中的唯一文本片段（需用户批准）", set.patch)
+			return registerTool(r, "file_patch", "替换文件中的唯一文本片段", set.patch)
 		},
 		func() (tool.BaseTool, error) {
-			return registerTool(r, "file_delete", "删除工作区内的文件（需用户批准）", set.delete)
+			return registerTool(r, "file_delete", "删除工作区内的文件", set.delete)
 		},
 	}
 	built := make([]tool.BaseTool, emptyCapacity, len(builders))

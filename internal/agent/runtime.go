@@ -79,12 +79,19 @@ type RunTracer interface {
 	FinishRun(ctx context.Context, errMsg string)
 }
 
+// GateBuilder 依据一次 run 的模型参数构建审批关卡，使机器审核可以复用
+// 会话绑定的模型；实现由上层提供，agent 包只依赖接口。
+type GateBuilder interface {
+	Build(ctx context.Context, spec ModelSpec) approval.Gate
+}
+
 // Deps 携带单次 run 所需的全部依赖；每次 Run 都会构建全新的工具闭包，
 // 避免工作区或审批状态在 run 之间泄漏。
 type Deps struct {
 	Loader               InputLoader
 	Events               event.Publisher
 	Gate                 approval.Gate
+	GateBuilder          GateBuilder
 	Factory              ChatModelFactory
 	Tracer               RunTracer
 	Limits               config.AgentLimits
@@ -285,7 +292,7 @@ func (rt *Runtime) buildAgent(
 	}
 	limited := newRoundLimitedModel(
 		newRetryModel(base, input.Model.APIKey), rt.deps.Limits.MaxModelRounds)
-	built, err := rt.buildTools(input, writer)
+	built, err := rt.buildTools(ctx, input, writer)
 	if err != nil {
 		return nil, err
 	}

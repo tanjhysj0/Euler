@@ -20,6 +20,11 @@ func TestRenderSystemPromptDescribesMethodology(t *testing.T) {
 		"找根因",
 		"最小修复",
 		"验证",
+		// 安全审核是 shell 调用的唯一放行点，提示词必须要求模型先发起调用，
+		// 而不是在模型侧自行拒绝用户明确要求的高风险操作。
+		"安全审核",
+		"交由审核",
+		"不要在调用前自行判断授权",
 		testWorkspace,
 		"运行平台：" + platformLabel(),
 		"命令解释器：" + shellLabel(),
@@ -33,9 +38,6 @@ func TestRenderSystemPromptDescribesMethodology(t *testing.T) {
 		if strings.Contains(prompt, placeholder) {
 			t.Fatalf("system prompt 仍有未替换的占位符 %q: %s", placeholder, prompt)
 		}
-	}
-	if strings.Contains(prompt, "审批") {
-		t.Fatalf("system prompt 不应描述审批机制: %s", prompt)
 	}
 }
 

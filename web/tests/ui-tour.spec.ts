@@ -70,7 +70,7 @@ test('Web 控制台全流程操作截图巡检', async ({ page }) => {
   await shot(page, '01-home-empty.png')
 
   // 2. 进入模型设置页
-  await page.getByRole('link', { name: '模型设置' }).click()
+  await page.getByRole('link', { name: '设置' }).click()
   await expect(page.getByRole('heading', { name: '模型设置' })).toBeVisible()
   await shot(page, '02-settings-empty.png')
 

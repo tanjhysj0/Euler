@@ -5,7 +5,7 @@ import { useEffect } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { createQueryClient } from './api/queryClient'
 import WorkbenchLayout from './components/WorkbenchLayout'
-import ModelProfiles from './features/settings/ModelProfiles'
+import SettingsPage from './features/settings/SettingsPage'
 import SessionPage from './features/sessions/SessionPage'
 import { THEMES } from './theme/themes'
 import { applyTheme, useThemeStore } from './theme/themeStore'
@@ -40,7 +40,7 @@ export default function App() {
             <Route element={<WorkbenchLayout />}>
               <Route index element={<HomePage />} />
               <Route path="sessions/:id" element={<SessionPage />} />
-              <Route path="settings" element={<ModelProfiles />} />
+              <Route path="settings" element={<SettingsPage />} />
             </Route>
           </Routes>
         </BrowserRouter>

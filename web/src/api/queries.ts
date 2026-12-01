@@ -14,6 +14,8 @@ import type {
   MessageView,
   ModelListResult,
   ModelProfile,
+  ReviewMode,
+  ReviewSettings,
   RunSnapshot,
   SessionView,
   StartRunResult,
@@ -202,6 +204,29 @@ export function useListAvailableModels() {
         method: 'POST',
         body: JSON.stringify(input),
       }),
+  })
+}
+
+// useReviewSettings 读取当前工具审核策略与免审核工具清单。
+export function useReviewSettings() {
+  return useQuery({
+    queryKey: ['review-settings'],
+    queryFn: () => apiFetch<ReviewSettings>('/review/settings'),
+  })
+}
+
+// useUpdateReviewSettings 切换审核模式；切换后新发起的工具调用立即生效。
+export function useUpdateReviewSettings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (mode: ReviewMode) =>
+      apiFetch<ReviewSettings>('/review/settings', {
+        method: 'PUT',
+        body: JSON.stringify({ mode }),
+      }),
+    onSuccess: (settings) => {
+      queryClient.setQueryData(['review-settings'], settings)
+    },
   })
 }
 

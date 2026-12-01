@@ -7,13 +7,15 @@ import {
   useCancelRun,
   useMessages,
   useModelProfiles,
+  useReviewSettings,
   useRunSnapshot,
   useStartRun,
+  useUpdateReviewSettings,
   useUpdateSessionModel,
   useUpdateSessionWorkspace,
 } from '../../api/queries'
 import type { ConnectionStatus } from '../../stores/run'
-import type { RunStatus, SessionView } from '../../api/types'
+import type { ReviewMode, RunStatus, SessionView } from '../../api/types'
 import { useRunStore } from '../../stores/run'
 import MessageList from './MessageList'
 import PartsTimeline from './PartsTimeline'
@@ -34,6 +36,12 @@ interface ModelOption {
 }
 
 const modelValueSeparator = ':'
+
+// reviewModeOptions 是输入区审核方式选择器的选项。
+const reviewModeOptions: { value: ReviewMode; label: string }[] = [
+  { value: 'manual', label: '人工审核' },
+  { value: 'machine', label: '机器审核' },
+]
 
 // workspaceLabel 取目录的最后一级作为按钮文案，根目录直接显示 /。
 function workspaceLabel(path: string): string {
@@ -93,6 +101,8 @@ export default function ChatPanel({ session }: ChatPanelProps) {
   const profilesQuery = useModelProfiles()
   const updateModel = useUpdateSessionModel(session.id)
   const updateWorkspace = useUpdateSessionWorkspace(session.id)
+  const reviewSettings = useReviewSettings()
+  const updateReviewMode = useUpdateReviewSettings()
   const [sendError, setSendError] = useState<string | null>(null)
   const [stopOpen, setStopOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -129,6 +139,19 @@ export default function ChatPanel({ session }: ChatPanelProps) {
       await updateModel.mutateAsync({ profileId, model })
     } catch (err) {
       message.error(err instanceof APIError ? err.message : '切换模型失败')
+    }
+  }
+
+  const reviewMode = reviewSettings.data?.mode ?? 'manual'
+
+  async function changeReviewMode(value: ReviewMode) {
+    if (value === reviewMode) {
+      return
+    }
+    try {
+      await updateReviewMode.mutateAsync(value)
+    } catch (err) {
+      message.error(err instanceof APIError ? err.message : '切换审核方式失败')
     }
   }
 
@@ -269,6 +292,20 @@ export default function ChatPanel({ session }: ChatPanelProps) {
             >
               {workspaceLabel(session.workspace.path)}
             </Button>
+            <Select<ReviewMode>
+              className="composer-review"
+              size="small"
+              variant="borderless"
+              aria-label="审核方式"
+              value={reviewMode}
+              options={reviewModeOptions}
+              loading={reviewSettings.isPending}
+              disabled={active || updateReviewMode.isPending}
+              popupMatchSelectWidth={false}
+              onChange={(mode: ReviewMode) => void changeReviewMode(mode)}
+            />
+          </div>
+          <div className="composer-right">
             <Select<string, ModelOption>
               className="composer-model"
               size="small"
@@ -289,21 +326,21 @@ export default function ChatPanel({ session }: ChatPanelProps) {
               )}
               onChange={(modelValue: string) => void changeModel(modelValue)}
             />
+            {active ? (
+              <Button danger autoInsertSpace={false} onClick={() => setStopOpen(true)}>
+                停止
+              </Button>
+            ) : (
+              <Button
+                type="primary"
+                autoInsertSpace={false}
+                disabled={startRun.isPending || draft.trim() === ''}
+                onClick={() => void send()}
+              >
+                发送
+              </Button>
+            )}
           </div>
-          {active ? (
-            <Button danger autoInsertSpace={false} onClick={() => setStopOpen(true)}>
-              停止
-            </Button>
-          ) : (
-            <Button
-              type="primary"
-              autoInsertSpace={false}
-              disabled={startRun.isPending || draft.trim() === ''}
-              onClick={() => void send()}
-            >
-              发送
-            </Button>
-          )}
         </div>
       </div>
       <Modal

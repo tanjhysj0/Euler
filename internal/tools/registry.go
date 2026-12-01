@@ -188,7 +188,7 @@ func (r *Registry) guarded(
 		return emptyObservation, context.Canceled
 	}
 	if !decision.Approved {
-		return r.recordRejected(ctx, callID, name)
+		return r.recordRejected(ctx, callID, name, decision.Reason)
 	}
 	applied, err := outcome.apply(ctx)
 	if err != nil {
@@ -198,11 +198,16 @@ func (r *Registry) guarded(
 }
 
 // recordRejected 只存储 observation；审批服务已将 ToolCall 记录
-// 置为 rejected 并写入完成时间戳。
+// 置为 rejected 并写入完成时间戳。reason 非空时作为拒绝理由回显，
+// 使机器审核的结论能直接传达给模型。
 func (r *Registry) recordRejected(
-	ctx context.Context, callID uuid.UUID, name string,
+	ctx context.Context, callID uuid.UUID, name, reason string,
 ) (string, error) {
-	body := observationBody("rejected", map[string]any{"message": rejectedMessage})
+	message := rejectedMessage
+	if reason != "" {
+		message = logging.Redact(reason, r.deps.APIKey)
+	}
+	body := observationBody("rejected", map[string]any{"message": message})
 	if err := r.deps.Calls.Reject(ctx, callID, body); err != nil {
 		return emptyObservation, err
 	}

@@ -232,6 +232,23 @@ func invokeUnitTool(
 	return "", nil
 }
 
+// TestRegistryReturnsRejectedReason 校验机器/人工审核给出的理由会回显给模型，
+// 而不是统一替换成默认文案。
+func TestRegistryReturnsRejectedReason(t *testing.T) {
+	gate := &fakeGate{decision: approval.Decision{
+		Status: approval.StatusRejected, Reason: "机器审核拒绝：命令超出工作区",
+	}}
+	registry := newUnitRegistry(newUnitRecorder(), &unitPublisher{}, gate, 10)
+	built, err := registry.Tools(
+		&unitFiles{content: map[string][]byte{}}, &unitExecutor{}, "/tmp/unit", nil)
+	require.NoError(t, err)
+	observation, err := invokeUnitTool(t, built, "file_write",
+		`{"path":"a.txt","content":"x"}`)
+	require.NoError(t, err)
+	require.JSONEq(t,
+		`{"status":"rejected","message":"机器审核拒绝：命令超出工作区"}`, observation)
+}
+
 func TestRegistryReadsFileWithoutDatabase(t *testing.T) {
 	recorder := newUnitRecorder()
 	events := &unitPublisher{}

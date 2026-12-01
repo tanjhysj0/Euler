@@ -176,6 +176,10 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
   if (url === '/api/v1/model-profiles' && method === 'GET') {
     return ok(profiles)
   }
+  if (url === '/api/v1/review/settings') {
+    const mode = method === 'PUT' ? body?.mode : 'manual'
+    return ok({ mode, exempt_tools: ['file_read', 'file_write'] })
+  }
   if (url === '/api/v1/sessions/s1' && method === 'PATCH') {
     if (body?.workspace_path) {
       return ok({
@@ -540,6 +544,25 @@ describe('ChatPanel', () => {
       )
       expect(call?.body).toEqual({ model_profile_id: 'model-2', model: 'gpt-backup' })
     })
+  })
+
+  it('输入区展示审核方式并支持切换', async () => {
+    messages = [userMessage, { ...streamingMessage, status: 'completed', content: '回答完毕' }]
+    snapshot = makeSnapshot('succeeded')
+    renderWithProviders(<ChatPanel session={session} />)
+    const select = await screen.findByRole('combobox', { name: '审核方式' })
+    const leftGroup = select.closest('.composer-left') as HTMLElement
+    const selection = () => leftGroup.querySelector('.ant-select-content')
+    await waitFor(() => expect(selection()).toHaveTextContent('人工审核'))
+    await userEvent.click(select)
+    await userEvent.click(await screen.findByText('机器审核'))
+    await waitFor(() => {
+      const call = calls.find(
+        (item) => item.url === '/api/v1/review/settings' && item.method === 'PUT',
+      )
+      expect(call?.body).toEqual({ mode: 'machine' })
+    })
+    await waitFor(() => expect(selection()).toHaveTextContent('机器审核'))
   })
 
   it('默认从用户家目录开始并逐层选择工作目录', async () => {

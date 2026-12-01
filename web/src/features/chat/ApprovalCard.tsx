@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Input, Space, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Space, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { APIError } from '../../api/client'
 import type {
@@ -21,14 +21,16 @@ const statusLabels: Record<string, { label: string; color: string }> = {
 }
 
 // ApprovalCard 展示待审批工具的完整请求：文件类显示路径与 diff，Shell 显示
-// 完整命令、目录、超时与 OS 权限警告。等待决策期间禁止重复提交；拒绝可填原因。
+// 完整命令、目录、超时与 OS 权限警告。等待决策期间禁止重复提交。
 export default function ApprovalCard({ approval, name, onDecide }: ApprovalCardProps) {
   const [submitting, setSubmitting] = useState(false)
-  const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const payload = (approval.requested_payload_json ?? {}) as Partial<
+  const envelope = (approval.requested_payload_json ?? {}) as Partial<
     ShellApprovalPayload & FileApprovalPayload
-  >
+  > & { request?: Partial<ShellApprovalPayload & FileApprovalPayload> }
+  // 持久化的审批记录把工具参数放在 request 字段内；
+  // 事件直传的扁平结构（path/diff/command 在顶层）作为兼容回退。
+  const payload = envelope.request ?? envelope
   const isShell = typeof payload.command === 'string'
   const status = statusLabels[approval.status] ?? statusLabels.pending
   const decision = approval.decision_payload_json as { reason?: string } | null | undefined
@@ -42,7 +44,7 @@ export default function ApprovalCard({ approval, name, onDecide }: ApprovalCardP
     setSubmitting(true)
     setError(null)
     try {
-      await onDecide(approval.id, approved, approved ? '' : reason)
+      await onDecide(approval.id, approved, '')
     } catch (err) {
       // 409（审批已处理）等错误由父组件刷新快照，这里恢复可交互。
       setError(err instanceof APIError ? err.message : '审批提交失败')
@@ -72,43 +74,36 @@ export default function ApprovalCard({ approval, name, onDecide }: ApprovalCardP
           </>
         ) : (
           <>
-            <Typography.Text code>{payload.path}</Typography.Text>
+            {typeof payload.path === 'string' && (
+              <Typography.Text code>{payload.path}</Typography.Text>
+            )}
             {typeof payload.diff === 'string' && (
               <pre style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{payload.diff}</pre>
             )}
           </>
         )}
-        {approval.status === 'pending' ? (
-          <>
-            <Input
-              placeholder="拒绝原因（可选）"
-              value={reason}
+        {approval.status === 'pending' && (
+          <Space>
+            <Button
+              type="primary"
+              autoInsertSpace={false}
               disabled={submitting}
-              onChange={(event) => setReason(event.target.value)}
-            />
-            <Space>
-              <Button
-                type="primary"
-                autoInsertSpace={false}
-                disabled={submitting}
-                onClick={() => void decide(true)}
-              >
-                批准
-              </Button>
-              <Button
-                danger
-                autoInsertSpace={false}
-                disabled={submitting}
-                onClick={() => void decide(false)}
-              >
-                拒绝
-              </Button>
-            </Space>
-          </>
-        ) : (
-          decision?.reason && (
-            <Typography.Text type="secondary">原因：{decision.reason}</Typography.Text>
-          )
+              onClick={() => void decide(true)}
+            >
+              批准
+            </Button>
+            <Button
+              danger
+              autoInsertSpace={false}
+              disabled={submitting}
+              onClick={() => void decide(false)}
+            >
+              拒绝
+            </Button>
+          </Space>
+        )}
+        {approval.status !== 'pending' && decision?.reason && (
+          <Typography.Text type="secondary">原因：{decision.reason}</Typography.Text>
         )}
         {error && <Alert type="error" showIcon title={error} />}
       </Space>

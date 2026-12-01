@@ -117,6 +117,15 @@ type Approval struct {
 // TableName 将 Approval 映射到其数据库表。
 func (Approval) TableName() string { return "approvals" }
 
+// ReviewSetting 保存全局安全审核策略。单行表，ID 恒为 1。
+type ReviewSetting struct {
+	ID   int    `gorm:"primaryKey"`
+	Mode string `gorm:"not null"`
+}
+
+// TableName 将 ReviewSetting 映射到其数据库表。
+func (ReviewSetting) TableName() string { return "review_settings" }
+
 // RunEvent 是属于某个 run 的有序事件。
 type RunEvent struct {
 	ID          uuid.UUID      `gorm:"type:uuid;primaryKey"`

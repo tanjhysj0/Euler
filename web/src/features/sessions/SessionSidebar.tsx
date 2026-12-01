@@ -131,7 +131,7 @@ export default function SessionSidebar() {
       <div className="sidebar-footer">
         <ThemeSwitcher />
         <NavLink className="sidebar-link" to="/settings">
-          模型设置
+          设置
         </NavLink>
       </div>
     </div>

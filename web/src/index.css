@@ -1200,6 +1200,19 @@ body {
   min-width: 0;
 }
 
+.composer-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.composer-review {
+  color: var(--text-muted) !important;
+  font-size: 11px;
+  min-width: 84px;
+}
+
 .composer-workspace {
   max-width: 190px;
   padding-inline: 6px !important;
