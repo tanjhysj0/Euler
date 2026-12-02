@@ -8,12 +8,12 @@ Euler 是一个本地优先的编码 Agent 工作台：由 Go 后端、React 控
 
 ## 演示
 
-![Euler 控制台演示：创建会话、观察工具时间线、完成一次 Go 编码任务](docs/assets/demo.gif)
+![Euler 控制台演示：选择工作目录、切换审批方式、观察工具时间线与 Go 编码任务完成](docs/assets/demo.gif)
 
-上图是一次完整 run 的压缩预览（34 秒）：新建会话并输入任务、Agent 依次执行 `go version`、写入 `main.go` 与 `go.mod`、运行 `gofmt` / `go vet` / `go build` / `go run`，右侧工作区同步列出产物，最后给出任务完成总结。
+上图是完整演示（约 2 分钟）中 42–75 秒关键片段的压缩预览：新建会话并选择工作目录、在输入区查看审核方式（手动审批 / 自动审批 / 完全访问）并输入任务，Agent 在「自动审批」下依次执行 `go version`、写入 `main.go` 与 `go.mod`、运行 `gofmt` / `go vet` / `go build` / `go run`，右侧工作区同步列出产物，最后给出验收结果与任务总结。
 
-- [查看高清视频（MP4，H.264 / yuv420p，浏览器与本地播放器均可直接打开）](docs/assets/demo.mp4)
-- GIF 仅用于 README 内嵌预览，细节以 MP4 原片为准。
+- [查看完整视频（MP4，H.264 / yuv420p，约 2 分钟，浏览器与本地播放器均可直接打开）](docs/assets/demo.mp4)
+- GIF 仅是 42–75 秒片段的压缩预览，完整过程与终端操作以 MP4 原片为准。
 
 ## 核心能力
 
